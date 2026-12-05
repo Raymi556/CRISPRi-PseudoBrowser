@@ -1,64 +1,30 @@
 from django.shortcuts import render
-from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
-from .condition_analysis import get_volcano_conditions, prepare_volcano_data
-import json
-import math
+
+from crispriseq_browser.api import json_api, read_json, string_list
+from gene.data_loader import comparison_groups, default_comparison, resolve_comparison
+from .condition_analysis import prepare_volcano_data
+
 
 def index(request):
-    """Main condition browser view"""
-    conditions = get_volcano_conditions()
-    
-    context = {
-        'conditions': conditions,
-        'default_condition': conditions[0] if conditions else '',
-        'default_lfc_threshold': 1,
-        'default_fdr_threshold': 1.30103,
-    }
-    
-    return render(request, 'condition/index.html', context)
-
-def clean_nan_values(obj):
-    """Recursively replace NaN, Infinity values with None for JSON serialization"""
-    if isinstance(obj, dict):
-        return {key: clean_nan_values(value) for key, value in obj.items()}
-    elif isinstance(obj, list):
-        return [clean_nan_values(item) for item in obj]
-    elif isinstance(obj, float):
-        if math.isnan(obj) or math.isinf(obj):
-            return None
-        return obj
-    return obj
-
-@require_http_methods(["POST"])
-def get_volcano_data(request):
-    """API endpoint to get volcano plot data"""
+    condition = request.GET.get('condition', default_comparison('b1_TOB_0_4_T1_None_0_T1'))
+    warning = ''
     try:
-        data = json.loads(request.body)
-        condition = data.get('condition', '')
-        lfc_threshold = float(data.get('lfc_threshold', 0.0))
-        fdr_threshold = float(data.get('fdr_threshold', 0.05))
-        highlight_genes = data.get('highlight_genes', [])
-        if not isinstance(highlight_genes, list):
-            return JsonResponse(
-                {'error': 'highlight_genes must be a list.'}, status=400
-            )
-        
-        if not condition:
-            return JsonResponse({'error': 'Condition is required'}, status=400)
-        
-        # Prepare the volcano plot data
-        plot_data = prepare_volcano_data(
-            condition, lfc_threshold, fdr_threshold, highlight_genes
-        )
-        
-        if 'error' in plot_data:
-            return JsonResponse({'error': plot_data['error']}, status=400)
-        
-        # Clean NaN values before returning
-        plot_data = clean_nan_values(plot_data)
-        
-        return JsonResponse(plot_data)
-    
-    except Exception as e:
-        return JsonResponse({'error': str(e)}, status=500)
+        condition = resolve_comparison(condition).comparison_id
+    except ValueError as exc:
+        warning, condition = str(exc), ''
+    return render(request, 'condition/index.html', {
+        'comparison_groups': comparison_groups(),
+        'selected_comparisons': [condition],
+        'default_highlight': request.GET.get('highlight', ''),
+        'link_error': warning,
+    })
+
+
+@require_http_methods(['POST'])
+@json_api
+def get_volcano_data(request):
+    data = read_json(request, 'Select a comparison.')
+    highlights = string_list(data.get('highlight_genes', []), 'Enter gene symbols or locus IDs separated by commas.',
+                             limit=100)
+    return prepare_volcano_data(data.get('condition'), highlights)

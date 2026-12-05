@@ -76,10 +76,7 @@ class GuideObservation(models.Model):
                 name="unique_guide_comparison_observation",
             )
         ]
-        indexes = [
-            models.Index(fields=["comparison", "lfc_adj"]),
-            models.Index(fields=["guide", "comparison"]),
-        ]
+        indexes = [models.Index(fields=["comparison", "lfc_adj"])]
 
 
 class GeneConditionSummary(models.Model):
@@ -93,7 +90,6 @@ class GeneConditionSummary(models.Model):
     med_lfc = models.FloatField(null=True, blank=True)
     p_stouffer = models.FloatField(null=True, blank=True)
     log10_p_stouffer = models.FloatField(null=True, blank=True)
-    is_significant = models.BooleanField(default=False)
     shift = models.CharField(max_length=255, blank=True)
     base = models.CharField(max_length=255, blank=True)
 
@@ -103,10 +99,6 @@ class GeneConditionSummary(models.Model):
                 fields=["gene", "comparison", "guide_type"],
                 name="unique_gene_comparison_summary",
             )
-        ]
-        indexes = [
-            models.Index(fields=["comparison", "is_significant"]),
-            models.Index(fields=["gene", "comparison"]),
         ]
 
 
@@ -136,3 +128,84 @@ class PathwayRecord(models.Model):
             models.Index(fields=["dataset", "accession", "term_name"]),
             models.Index(fields=["dataset", "pao1_id"]),
         ]
+
+
+# Frozen study results. Loci are kept as text: some scored or profiled loci have no annotation row.
+
+class CallRule(models.Model):
+    comparison = models.OneToOneField(Comparison, on_delete=models.CASCADE, related_name="call_rule")
+    source = models.CharField(max_length=255)
+    p_cutoff = models.FloatField()
+    lower_lfc = models.FloatField()
+    upper_lfc = models.FloatField()
+
+
+class GeneCall(models.Model):
+    comparison = models.ForeignKey(Comparison, on_delete=models.CASCADE, related_name="gene_calls")
+    pao1_id = models.CharField(max_length=32)
+    call = models.CharField(max_length=32)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["comparison", "pao1_id"], name="unique_gene_call")
+        ]
+
+
+class Recurrence(models.Model):
+    pao1_id = models.CharField(max_length=32, unique=True)
+    sensitizing = models.BooleanField()
+    protective = models.BooleanField()
+
+
+class GuideScore(models.Model):
+    pao1_id = models.CharField(max_length=32)
+    spacer = models.CharField(max_length=64)
+    study_score = models.FloatField(null=True, blank=True)
+    pasteur_score = models.FloatField(null=True, blank=True)
+    ciao_score = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["pao1_id", "spacer"], name="unique_guide_score")
+        ]
+
+
+class RepressionProfile(models.Model):
+    """Saved R descriptors; bins and curve hold zlib-packed float64 rows (see downloads.lookups)."""
+    comparison = models.ForeignKey(Comparison, on_delete=models.CASCADE, related_name="profiles")
+    pao1_id = models.CharField(max_length=32)
+    severity = models.FloatField(null=True, blank=True)
+    sensitivity_y_pred = models.FloatField(null=True, blank=True)
+    protection_y_pred = models.FloatField(null=True, blank=True)
+    ek50 = models.FloatField(null=True, blank=True)
+    emax = models.FloatField(null=True, blank=True)
+    n_points = models.IntegerField(null=True, blank=True)
+    n_perfect_guides = models.IntegerField(null=True, blank=True)
+    n_mismatch_guides = models.IntegerField(null=True, blank=True)
+    n_bins = models.IntegerField(null=True, blank=True)
+    sensitivity_status = models.CharField(max_length=64, blank=True)
+    ek50_status = models.CharField(max_length=64, blank=True)
+    fit_message = models.TextField(blank=True)
+    bins = models.BinaryField(null=True)
+    curve = models.BinaryField(null=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["comparison", "pao1_id"], name="unique_repression_profile")
+        ]
+
+
+class MHConsensus(models.Model):
+    pao1_id = models.CharField(max_length=32, unique=True)
+    severity = models.FloatField(null=True, blank=True)
+    sensitivity = models.FloatField(null=True, blank=True)
+    ek50 = models.FloatField(null=True, blank=True)
+    n_severity = models.IntegerField(null=True, blank=True)
+    n_sensitivity = models.IntegerField(null=True, blank=True)
+    n_ek50 = models.IntegerField(null=True, blank=True)
+
+
+class DatasetMetadata(models.Model):
+    """Provenance of the imported results (R settings, agreement checks, source checksums)."""
+    name = models.CharField(max_length=64, unique=True)
+    value = models.TextField()

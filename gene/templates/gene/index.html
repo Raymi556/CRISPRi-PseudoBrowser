@@ -6,139 +6,99 @@
 {% block content %}
 <div class="page-header">
     <h1>Gene Browser</h1>
-    <p>Explore CRISPRi guide effects in <em>Pseudomonas aeruginosa</em> genomic context</p>
+    <p>Explore CRISPRi guide effects in <em>Pseudomonas aeruginosa</em> PAO1 genomic context</p>
 </div>
 
-<div class="content-grid content-grid--two">
-    <!-- Control panel: fixed-height form shell that keeps the gene controls aligned with the plot column. -->
+{% include 'loading.html' with loading_id='gene-loading' %}
+
+<div class="content-grid gene-layout">
     <div class="card card--form">
         <div class="card-header">Search Parameters</div>
-        
         <form id="gene-form">
-            <div class="form-group form-group--relative">
+            <div class="form-group">
                 <label for="gene-input" class="form-label">
-                    Target Gene or PAO1_ID
+                    Target gene or PAO1 ID
                     <span class="help-tooltip">
                         <span class="help-icon">?</span>
                         <span class="help-tooltip-content">
-                            <strong>PA prefix</strong> refers to <em>Pseudomonas aeruginosa</em> gene identifiers from the PAO1 reference strain (e.g., PA0003). You can search by gene name (e.g., dnaN) or PAO1 ID.
+                            <strong>PA prefix</strong> refers to <em>Pseudomonas aeruginosa</em> gene identifiers
+                            from the PAO1 reference strain (e.g., PA0003). You can search by gene name (e.g., dnaN)
+                            or PAO1 ID.
                         </span>
                     </span>
                 </label>
-                <div class="form-group--relative">
-                    <input 
-                        type="text" 
-                        id="gene-input" 
-                        class="form-control" 
-                        value="{{ default_gene }}"
-                        placeholder="e.g., dnaN or PA0003"
-                        autocomplete="off"
-                    >
-                </div>
-                <small class="form-hint">
-                    Start typing to see suggestions
-                </small>
+                <input type="text" id="gene-input" class="form-control" value="{{ default_gene }}"
+                       placeholder="e.g., dnaN or PA0003" autocomplete="off">
+                <small class="form-hint">Start typing to see suggestions</small>
             </div>
 
             <div class="form-group">
-                <label for="window-input" class="form-label">Window Size (bp)</label>
-                <input 
-                    type="range" 
-                    id="window-slider" 
-                    min="100" 
-                    max="{{ max_gene_length }}" 
-                    step="1000"
-                    value="{{ default_window }}"
-                >
-                <input 
-                    type="number" 
-                    id="window-input" 
-                    class="form-control" 
-                    value="{{ default_window }}"
-                    min="100"
-                    max="{{ max_gene_length }}"
-                    step="1"
-                >
-                <small class="form-hint">
-                    Range: {{ min_gene_length }} - {{ max_gene_length }} bp
-                </small>
+                <label for="gene-window-input" class="form-label">Flanking window (bp per side)</label>
+                <input type="range" id="gene-window-slider" min="{{ min_gene_length }}" max="{{ max_gene_length }}"
+                       step="1000" value="{{ default_window }}">
+                <input type="number" id="gene-window-input" class="form-control" required value="{{ default_window }}"
+                       min="{{ min_gene_length }}" max="{{ max_gene_length }}" step="1">
+                <small class="form-hint">Range: {{ min_gene_length }}–{{ max_gene_length }} bp</small>
             </div>
 
             <div class="form-group">
-                <label for="conditions-select" class="form-label">Conditions</label>
-                <select 
-                    id="conditions-select" 
-                    class="form-control form-control--auto-height" 
-                    multiple 
-                    size="14"
-                >
-                    {% for condition in conditions %}
-                    <option value="{{ condition }}" 
-                        {% if condition in default_conditions %}selected{% endif %}>
-                        {{ condition }}
-                    </option>
-                    {% endfor %}
+                <label for="gene-comparisons" class="form-label">Comparisons</label>
+                <select id="gene-comparisons" class="form-control" multiple size="21">
+                    {% include 'comparison_options.html' %}
                 </select>
-                <small class="form-hint">
-                    Hold Ctrl/Cmd to select multiple conditions
-                </small>
+                <small class="form-hint">Hold Ctrl/Cmd to select multiple comparisons</small>
             </div>
 
-            <button type="submit" class="btn btn-primary full-width">
-                Generate Plots
-            </button>
+            <button type="submit" class="btn btn-primary full-width">Generate Plots</button>
         </form>
 
-        <div id="error-message" class="message message-error message--spaced" hidden>
-        </div>
+        <div id="gene-error" class="message message-error" role="alert"{% if not link_error %} hidden{% endif %}>{{ link_error }}</div>
     </div>
 
-    <div id="loading" class="loading" hidden>
-        <div class="spinner"></div>
-        <p class="mt-2">Loading data...</p>
-    </div>
-
-    <!-- Gene Info Card -->
     <div class="card card--stacked" id="gene-info-card" hidden>
         <div class="card-header-row">
             <div class="card-header card-header--flush">Gene Information</div>
-            <button id="download-plot" class="btn btn-secondary">Download Plot</button>
+            <button id="gene-download-plot" type="button" class="btn btn-secondary">Download plot</button>
         </div>
         <div id="gene-info-content"></div>
-        <div class="plot-container plot-area--auto" id="plots-container" hidden>
-            <div id="combined-gene-plot"></div>
+        <p id="gene-context" class="form-hint"></p>
+        <div class="btn-group">
+            <button id="gene-add-compare" type="button" class="btn btn-secondary">Add to Custom heatmap</button>
+            <a id="gene-mismatch-link" class="btn btn-secondary" hidden>Mismatch guides</a>
+            <a id="gene-share" class="btn btn-secondary" hidden>Link to this view</a>
+            <button id="gene-download-data" type="button" class="btn btn-secondary">Download view CSV</button>
+        </div>
+        <p id="gene-action-status" role="status"></p>
+        <div id="gene-plots" class="plot-container" hidden>
+            <div id="gene-plot"></div>
             <div class="message message-info">
-                Click a guide dot to automatically find and highlight that guide in the table below.
+                Drag to pan or use Zoom. Click a gene arrow or label to select its locus,
+                or a guide dot to filter the guide table.
             </div>
         </div>
     </div>
 </div>
 
-<!-- Guide Data Table - Full Width -->
-<div id="table-wrapper" hidden>
-    <div class="table-container">
-        <div class="section-body--tight section-body--flush mb-2">
-            <h3 class="text-primary mb-2">Guide Data</h3>
-        </div>
-        <div id="guides-table-filter" class="table-filter-message" hidden></div>
-        <div id="guides-table-container"></div>
-    </div>
+<div id="gene-table-wrapper" class="table-container" hidden>
+    <h3 class="section-title">Full-match Guide Data</h3>
+    {% include 'guide_score_note.html' %}
+    <div id="gene-table-filter" class="table-filter-message" hidden></div>
+    <div id="gene-table-container"></div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+{% include 'plot_scripts.html' %}
+{% include 'table_scripts.html' %}
 <script>
-    // Page-specific configuration is exposed once here; the feature JS reads these globals on load.
-    window.CONDITIONS = {{ conditions|safe }};
     window.GENE_DATA_URL = "{% url 'gene:get_gene_data' %}";
-    window.GENE_LIST_URL = "{% url 'gene:gene_list' %}";
-    window.CSRF_TOKEN = '{{ csrf_token }}';
-    window.MIN_GENE_LENGTH = {{ min_gene_length }};
-    window.MAX_GENE_LENGTH = {{ max_gene_length }};
-    window.AUTO_SUBMIT = {{ auto_submit|lower }};
+    window.MISMATCH_URL = "{% url 'mismatch:index' %}";
+    window.GENE_MIN_WINDOW = {{ min_gene_length }};
+    window.GENE_MAX_WINDOW = {{ max_gene_length }};
+    window.GENE_AUTO_SUBMIT = {{ auto_submit|yesno:"true,false" }};
+    window.GENE_INITIAL_REGION = {% if region_start is not None and region_end is not None %}{region_start: {{ region_start }}, region_end: {{ region_end }}}{% else %}null{% endif %};
 </script>
-<script src="{% static 'js/gene_autocomplete.js' %}"></script>
-<script src="{% static 'js/custom_slider.js' %}"></script>
-<script src="{% static 'js/table_filter.js' %}"></script>
-<script src="{% static 'js/gene_plot.js' %}?v=20260324"></script>
+<script src="{% static 'js/gene_autocomplete.js' %}?v={{ browser_revision }}"></script>
+<script src="{% static 'js/custom_slider.js' %}?v={{ browser_revision }}"></script>
+<script src="{% static 'js/gene_browser.js' %}?v={{ browser_revision }}"></script>
 {% endblock %}

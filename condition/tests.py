@@ -1,49 +1,42 @@
+import json
+
 from django.test import TestCase
 
-from downloads.models import Comparison, Gene, GeneConditionSummary
+from downloads.lookups import clear_caches
+from downloads.models import CallRule, Comparison, Gene, GeneCall, GeneConditionSummary
 from .condition_analysis import prepare_volcano_data
 
 
 class ConditionAnalysisTests(TestCase):
     def setUp(self):
-        gene = Gene.objects.create(
-            pao1_id="PA2019",
-            gene_name="mexX",
-            product_name="efflux protein",
-            category="C",
-            feature_type="CDS",
-        )
-        comparison = Comparison.objects.create(
-            batch="B1",
-            comparison_id="B1_test",
-            raw_condition="test",
-            display_label="Test condition",
-            comparison_class="treatment",
-            comparison_order=1,
-        )
-        GeneConditionSummary.objects.create(
-            gene=gene,
-            comparison=comparison,
-            guide_type="perfect",
-            med_lfc=2,
-            p_stouffer=0.01,
-            log10_p_stouffer=2,
-            is_significant=True,
-        )
+        clear_caches()
+        self.addCleanup(clear_caches)
+        self.gene = Gene.objects.create(pao1_id='PA3574', gene_name='example')
+        self.comparison = Comparison.objects.create(
+            batch='b4', comparison_id='b4_TOB_0_025_T1_None_0_T1', raw_condition='TOB_0.025_T1 - None_0_T1',
+            display_label='Test antibiotic', comparison_class='treatment', comparison_order=1)
+        CallRule.objects.create(comparison=self.comparison, source='Stouffer', p_cutoff=0.01, lower_lfc=-1, upper_lfc=1)
+        GeneCall.objects.create(comparison=self.comparison, pao1_id='PA3574', call='sensitizing')
+        GeneConditionSummary.objects.create(gene=self.gene, comparison=self.comparison, guide_type='perfect',
+                                            med_lfc=-2, p_stouffer=0.001, log10_p_stouffer=3)
 
-    def test_prepared_data_contains_exact_significance_rule(self):
-        result = prepare_volcano_data("Test condition")
-        self.assertTrue(result["records"][0]["is_significant"])
+    def test_frozen_call_and_comparison_specific_threshold(self):
+        result = prepare_volcano_data(self.comparison.comparison_id)
+        self.assertEqual(result['records'][0]['call'], 'sensitizing')
+        self.assertEqual(result['rule']['p_cutoff'], 0.01)
+        self.assertEqual(result['counts'], {'sensitizing': 1})
 
-    def test_volcano_data_uses_prepared_condition(self):
-        condition = "Test condition"
-        result = prepare_volcano_data(condition)
+    def test_no_published_rule_and_unknown_highlight(self):
+        CallRule.objects.all().delete()
+        clear_caches()
+        result = prepare_volcano_data(self.comparison.comparison_id, ['not_a_gene'])
+        self.assertIsNone(result['rule'])
+        self.assertIsNone(result['records'][0]['call'])
+        self.assertFalse(result['records'][0]['is_significant'])
+        self.assertIn('not_a_gene', result['warnings'][0])
 
-        self.assertEqual(result["condition"], condition)
-        self.assertEqual(result["lfc_threshold"], 1.0)
-        self.assertEqual(result["fdr_threshold"], 0.05)
-        self.assertIn("significance_rule", result)
-        self.assertGreater(result["total_genes"], 0)
-
-    def test_unknown_condition_returns_error(self):
-        self.assertIn("error", prepare_volcano_data("__missing_condition__"))
+    def test_unknown_condition_is_a_400(self):
+        response = self.client.post('/condition/api/get-volcano-data/', data=json.dumps({'condition': 'missing'}),
+                                    content_type='application/json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('Unknown comparison', response.json()['error'])

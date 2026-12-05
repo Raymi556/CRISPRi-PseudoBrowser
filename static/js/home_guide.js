@@ -1,3 +1,4 @@
+/* Home page carousel for the per-tab starting guides. */
 document.addEventListener('DOMContentLoaded', () => {
     const carousel = document.querySelector('.guide-carousel');
     if (!carousel) {

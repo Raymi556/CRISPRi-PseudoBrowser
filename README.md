@@ -1,157 +1,66 @@
 # CRISPRi-seq Data Browser
 
-The CRISPRi-seq Data Browser is a Django application for exploring
-CRISPR-interference screening data from *Pseudomonas aeruginosa*. It connects
-gene context, guide-level measurements, mismatch behavior, experimental
-conditions, pathway annotations, and cross-condition comparisons in one
-interactive browser.
+A Django application for exploring CRISPR-interference screening data from *Pseudomonas aeruginosa* PAO1:
+gene context, guide-level effects, mismatch repression profiles, condition-wide calls and custom heatmaps.
+Citation, funding and credits are on the **About** page.
 
-## What the browser provides
+## Tabs
 
-- **Gene Browser**: Search by gene name or PAO1 identifier, inspect genomic
-  context and guide positions, compare conditions, and view guide-level
-  effects.
-- **Guides Browser**: Find perfect guides for a gene and compare efficacy,
-  off-target counts, abundance, and observed effects.
-- **Mismatch Data**: Examine perfect and mismatch guide series for one gene
-  and condition.
-- **Condition Browser**: Explore a condition-wide volcano plot and identify
-  significant genes.
-- **Pathway Analysis**: Search COG or Gene Ontology terms, inspect linked
-  genes, and create a focused gene set.
-- **Gene Set Comparison**: Use starred genes to generate a clustered heatmap
-  across conditions.
-- **Downloads**: Export the records needed for external analysis as streamed
-  CSV files.
+- **Gene**: genomic context, guide positions and full-match guide effects for chosen comparisons.
+- **Guides**: full-match guides for one gene, one row per guide and comparison, with efficacy scores.
+- **Mismatch Data**: guide efficacy versus adjusted log₂FC with the saved R repression profiles
+  (up to 12 gene × comparison panels).
+- **Condition**: volcano plot with the study's comparison-specific calls and recurrent hits.
+- **Custom heatmap**: an editable gene list (filled directly or from KEGG, COG and GO terms) and a clustered heatmap
+  of up to 750 genes.
+- **Downloads**: every database table as TSV, and a complete backup ZIP.
 
-## Requirements
-
-- Linux OS
-- Conda or Miniconda
-- Python 3.11
-
-The application uses Django, Pandas, NumPy, SciPy, OpenPyXL, and Plotly. The
-required versions are defined in `requirements.txt`.
-
-## Quick setup
-
-The repository includes `build.sh` to create the environment, install
-dependencies, and reconstruct `db.sqlite3` from the compressed database parts
-in `data_import/`.
-
-Database population uses only the prepared-browser files in
-`data_import/prepared_browser/`. Supplemental legacy files used to create
-those artifacts are not read by Django at runtime.
-
-From the repository root, run:
+## Setup (Linux or macOS with Conda)
 
 ```bash
-./build.sh
+./build.sh        # create or update the pseudoBrowser environment and build db.sqlite3
+./run_server.sh   # open http://127.0.0.1:8000/ ; stop with Ctrl+C
 ```
 
-The script stops and displays the error if Conda, the dependencies, or the
-database parts cannot be found.
+`build.sh` installs `environment.yml` (Python 3.12), builds `db.sqlite3`
+from `data_import/backup/` and runs the tests. An existing valid `db.sqlite3` is kept. The server is meant for local
+use; it binds to 127.0.0.1.
 
-Start the browser:
-
-```bash
-./run_server.sh
-```
-
-or
+Manual equivalent:
 
 ```bash
-/path/to/CRISPRi-PseudoBrowser/run_server.sh
-```
-
-Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in a browser.
-Stop the server with `ctrl+C` (or `cmd+C` on macOS).
-
-## Manual installation
-
-From the repository root:
-
-```bash
-conda create -n pseudoBrowser python=3.11 -y
-conda activate pseudoBrowser
-pip install -r requirements.txt
-```
-
-Reconstruct the database if the compressed database parts are present:
-
-```bash
-cat data_import/db_part_*.gz | gunzip > db.sqlite3
-```
-
-Apply Django migrations:
-
-```bash
+conda env create -f environment.yml && conda activate pseudoBrowser
 python manage.py migrate
+python manage.py import_backup data_import/backup
+python manage.py runserver
 ```
 
-Start the development server:
+## Data
 
-```bash
-python manage.py runserver --insecure
-```
+All data live in `db.sqlite3`. The repository ships them as `data_import/backup/`: one gzipped TSV per table and
+`manifest.json` with row counts and SHA-256 checksums. The Downloads page serves the same files.
 
-Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) in a browser.
-Stop the server with `ctrl+C` (or `cmd+C` on macOS).
+| Task | Command |
+| --- | --- |
+| Rebuild the database from a backup folder or ZIP | `python manage.py import_backup <folder or .zip> [--replace]` |
+| Write the current database to `data_import/backup/` | `python manage.py export_backup [folder]` |
+| Load a new R export (`AMG_export_PseudoBrowser_profiles.R`) | `python manage.py import_profiles <export.zip>` |
 
-## Using the browser for different questions
+Imports run in one transaction and stop if any file differs from the manifest. Numbers are written with full
+precision, so export → import → export reproduces identical files. After `import_profiles`, run `export_backup`
+to refresh the shipped bundle.
 
-### Investigate one gene
+Tables are linked by `comparison_id`, `pao1_id` and the guide `identity_key`; blank cells are missing values.
+The `metadata` table records the R analysis settings, agreement checks and source-table checksums.
 
-Open **Gene Browser**, search by gene name or PAO1 ID, choose the genomic
-window and conditions, then generate the plots. Use the genomic view to
-inspect nearby features and guide placement, and use the guide table to
-compare individual measurements. Click plot points to locate the matching
-guide in the table.
+## Settings
 
-### Select a guide
+Defaults suit local use. A hosted copy must set:
 
-Open **Guides Browser** and search for the target gene. Compare the guide
-efficacy score, off-target count, median abundance, median LFC, maximum
-absolute LFC, conditions, and batches before choosing a guide for follow-up
-work.
-
-### Assess mismatch effects
-
-Open **Mismatch Data**, select a gene and condition, and generate the plot.
-Compare the perfect guide with the mismatch series to assess how mismatches
-alter the measured effect. Click a mismatch point to highlight its parent
-guide in the table.
-
-### Find condition-wide hits
-
-Open **Condition Browser**, select an experimental condition, and generate the
-volcano plot. Use effect size and statistical significance together when
-interpreting hits. Click a point to find the gene in the significant-gene
-table, then filter the table for a focused result set.
-
-### Add functional context
-
-Open **Pathway Analysis**, select COG or Gene Ontology, and search by
-accession or term name. Inspect the linked genes, select the genes relevant
-to the question, and import them into the shared starred-gene list.
-
-### Compare a gene set
-
-Open **Compare** after curating genes in Gene Browser or Pathway Analysis.
-Review and remove unwanted starred genes, generate the heatmap, and inspect
-clusters for shared response patterns across conditions.
-
-### Perform external analysis
-
-Open **Downloads** and choose the smallest export that answers the question:
-
-- Use **Gene annotation** for identifiers and genomic features.
-- Use **Comparison manifest** to decode conditions, batches, and comparison
-  classes.
-- Use **Guide metadata** for guide design and quality information.
-- Use **Gene-condition summaries** for compact condition-wide analysis.
-- Use **Guide observations** for detailed guide-level measurements.
-- Use **Mismatch observations** for focused mismatch analysis.
-- Use **COG** or **Gene Ontology records** for pathway annotations.
-
-Downloads are streamed CSV files.
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_DEBUG=0` | Production mode (static files then need a web server or `collectstatic`) |
+| `DJANGO_SECRET_KEY` | Required when debug is off |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host names |
+| `DJANGO_SECURE=1`, `DJANGO_HSTS_SECONDS` | HTTPS redirect, secure cookies and HSTS behind TLS |
+| `BROWSER_DB` | Alternative database path |

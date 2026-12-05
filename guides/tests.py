@@ -37,8 +37,9 @@ class GuidesViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertGreater(len(payload["records"]), 0)
-        self.assertIn("kawalek_score", payload["records"][0])
-        self.assertIn("median_lfc", payload["records"][0])
+        self.assertEqual(set(payload["records"][0]), {
+            "PAO1_ID", "gene_name", "spacer", "comparison", "off_target_n", "lfc_adj", "mean_abund_50m",
+            "study_score", "pasteur_score", "ciao_score"})
 
     def test_guides_endpoint_requires_gene(self):
         response = self.client.get("/guides/api/data/")
@@ -46,4 +47,21 @@ class GuidesViewTests(TestCase):
 
     def test_guides_endpoint_reports_unknown_gene(self):
         response = self.client.get("/guides/api/data/?gene=__missing_gene__")
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 400)
+
+    def test_unfiltered_rows_keep_each_comparison_separate(self):
+        comparison = Comparison.objects.create(
+            batch='B1', comparison_id='B1_second', raw_condition='second',
+            display_label='B1: TOB_0.4_T1 vs MH_control_T1',
+            comparison_class='treatment', comparison_order=2)
+        GuideObservation.objects.create(guide=Guide.objects.get(spacer='ACGT'),
+                                        comparison=comparison, lfc_adj=4)
+        rows = self.client.get('/guides/api/data/?gene=PA2019').json()['records']
+        self.assertEqual(len(rows), 2)
+        self.assertEqual({row['comparison']: row['lfc_adj'] for row in rows},
+                         {'Test': -2, comparison.display_label: 4})
+
+    def test_comparison_filter_returns_its_exact_label(self):
+        rows = self.client.get('/guides/api/data/?gene=PA2019&condition=B1_test').json()['records']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['comparison'], 'Test')

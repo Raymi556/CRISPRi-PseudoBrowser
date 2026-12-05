@@ -1,81 +1,47 @@
-from django.db.models import Q
-from django.http import JsonResponse
+from django.db.models import F
 from django.shortcuts import render
-from django.views.decorators.http import require_GET
-import pandas as pd
+from django.views.decorators.http import require_http_methods
 
+from crispriseq_browser.api import json_api
+from downloads.lookups import get_guide_scores
 from downloads.models import GuideObservation
+from gene.data_loader import comparison_groups, get_comparison_rows, resolve_comparison, resolve_gene
 
 
 def index(request):
-    return render(request, "guides/index.html")
+    return render(request, 'guides/index.html', {
+        'comparison_groups': comparison_groups(),
+        'batches': sorted({row.batch for row in get_comparison_rows()}),
+    })
 
 
-@require_GET
+@require_http_methods(['GET'])
+@json_api
 def get_data(request):
-    query = str(request.GET.get("gene", "")).strip().lower()
-    if not query:
-        return JsonResponse({"error": "Enter a gene name or PAO1 ID."}, status=400)
-
-    selected = pd.DataFrame.from_records(
-        GuideObservation.objects.filter(
-            Q(guide__gene__pao1_id__iexact=query)
-            | Q(guide__gene__gene_name__iexact=query),
-            guide__guide_type__iexact="perfect",
-        ).values(
-            "guide__gene__pao1_id",
-            "guide__gene__gene_name",
-            "guide__spacer",
-            "guide__predicted_efficacy_score",
-            "guide__off_target_n",
-            "lfc_adj",
-            "guide__mean_abund_50m",
-            "comparison__display_label",
-            "comparison__batch",
-        )
-    ).rename(
-        columns={
-            "guide__gene__pao1_id": "PAO1_ID",
-            "guide__gene__gene_name": "gene_name",
-            "guide__spacer": "spacer",
-            "guide__predicted_efficacy_score": "predicted_efficacy_score",
-            "guide__off_target_n": "off_target_n",
-            "lfc_adj": "LFC.adj",
-            "guide__mean_abund_50m": "mean_abund_50M",
-            "comparison__display_label": "condition",
-            "comparison__batch": "batch",
-        }
-    )
-    if selected.empty:
-        return JsonResponse({"error": f"No perfect guides found for {query}."}, status=404)
-
-    selected["predicted_efficacy_score"] = pd.to_numeric(
-        selected["predicted_efficacy_score"], errors="coerce"
-    )
-    grouped = (
-        selected.groupby(["PAO1_ID", "gene_name", "spacer"], dropna=False)
-        .agg(
-            kawalek_score=("predicted_efficacy_score", "first"),
-            off_target_n=("off_target_n", "min"),
-            median_lfc=("LFC.adj", "median"),
-            max_abs_lfc=("LFC.adj", lambda values: values.abs().max()),
-            median_abundance=("mean_abund_50M", "median"),
-            conditions=("condition", "nunique"),
-            batches=("batch", lambda values: ", ".join(sorted(values.dropna().unique()))),
-        )
-        .reset_index()
-        .sort_values(
-            ["kawalek_score", "max_abs_lfc"],
-            ascending=[False, False],
-            na_position="last",
-        )
-    )
-
-    records = grouped.fillna("").to_dict("records")
-    return JsonResponse(
-        {
-            "gene": str(selected.iloc[0]["gene_name"]),
-            "PAO1_ID": str(selected.iloc[0]["PAO1_ID"]),
-            "records": records,
-        }
-    )
+    """One row per full-match guide and comparison, so every exported value has an exact reference."""
+    gene = resolve_gene(request.GET.get('gene'))
+    comparison, batch = request.GET.get('condition', ''), request.GET.get('batch', '')
+    rows = GuideObservation.objects.filter(guide__gene=gene, guide__guide_type='perfect')
+    if comparison:
+        comparison = resolve_comparison(comparison)
+        rows = rows.filter(comparison=comparison)
+    if batch:
+        if batch not in {row.batch for row in get_comparison_rows()}:
+            raise ValueError('Choose a batch from the list.')
+        if comparison and comparison.batch != batch:
+            raise ValueError('The selected comparison does not belong to this batch.')
+        rows = rows.filter(comparison__batch=batch)
+    records = list(rows.order_by('guide__spacer', 'comparison').values(
+        'lfc_adj', PAO1_ID=F('guide__gene__pao1_id'), gene_name=F('guide__gene__gene_name'),
+        spacer=F('guide__spacer'), comparison_label=F('comparison__display_label'),
+        off_target_n=F('guide__off_target_n'), mean_abund_50m=F('guide__mean_abund_50m'),
+    ))
+    for record in records:
+        record['comparison'] = record.pop('comparison_label')
+        record.update(get_guide_scores(gene.pao1_id, record['spacer']))
+    if comparison:
+        scope = comparison.display_label
+    else:
+        scope = f'Individual comparisons in {batch.upper()}' if batch else 'Individual comparisons across all batches'
+    return {'gene': gene.gene_name, 'PAO1_ID': gene.pao1_id, 'records': records,
+            'scope': scope if records else 'No full-match guides measured in this selection.'}

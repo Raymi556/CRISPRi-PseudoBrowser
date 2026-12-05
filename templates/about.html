@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}About - CRISPRi-seq{% endblock %}
+{% block content %}
+<div class="page-header"><h1>About</h1><p>PAO1 CRISPRi-seq data, reference and credits</p></div>
+<div class="card">
+    <h2>Reference</h2>
+    <p>Czekała W, Gawor J, Goitia Camacho RE, Domańska B, Padilla Martinez LF, Żuchniewicz K, Pośnik F, Bartosik AA, Liu X, Kawałek A. 2026.</p>
+    <p><strong>Genome-wide CRISPRi-seq maps essential-gene contributions to aminoglycoside susceptibility in <em>Pseudomonas aeruginosa</em>.</strong> bioRxiv, version 2, posted November 3, 2026.</p>
+    <p><a href="https://doi.org/10.64898/2026.11.01.763562">doi:10.64898/2026.11.01.763562</a></p>
+    <p>Sequencing data: <a href="https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE349013">GSE349013</a>.
+    Analysis code: <a href="https://github.com/akawalek-ibb/pao1_crispri_aminoglycoside_analysis">PAO1 CRISPRi aminoglycoside analysis</a>.</p>
+</div>
+<div class="card">
+    <h2>Funding</h2>
+    <p>This work was funded by the National Science Centre in Poland grant 2021/43/D/NZ2/02151 awarded to A.K.</p>
+    <a class="funding-logo" href="https://www.ncn.gov.pl/en" target="_blank" rel="noopener"><img src="{% static 'images/ncn-logo-en.png' %}" alt="National Science Centre Poland"></a>
+</div>
+<div class="card">
+    <h2>Citation and reuse</h2>
+    <p>Please cite the study when reusing these data. The preprint is available under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Third-party software and logos retain their respective licences and rights.</p>
+</div>
+<div class="card">
+    <h2>Credits</h2>
+    <p>Browser development: <a href="https://github.com/Raymi556">Raymi E. Goitia-Camacho</a>. Laboratory of Molecular Microbiology and Bacterial Genetics, Institute of Biochemistry and Biophysics, Polish Academy of Sciences.</p>
+    <p>Contact: <a href="mailto:a.kawalek@ibb.waw.pl">a.kawalek@ibb.waw.pl</a> and <a href="mailto:rgoitia@ibb.waw.pl">rgoitia@ibb.waw.pl</a>.</p>
+    <p>Built with Django, SQLite, Plotly.js and DataTables. PDF exports use <a href="https://github.com/parallax/jsPDF">jsPDF</a> and <a href="https://github.com/yWorks/svg2pdf.js">svg2pdf.js</a>, distributed under their MIT licences, and <a href="https://github.com/notofonts/noto-fonts">Noto Sans</a> under the SIL Open Font License.</p>
+</div>
+{% endblock %}

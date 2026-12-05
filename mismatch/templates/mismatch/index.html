@@ -9,57 +9,66 @@
     <p>Explore individual genes across graded mismatch-guide series</p>
 </div>
 
-<div class="card card--compact">
-    <form id="mismatch-form" class="mismatch-selector-form">
-        <div class="form-group--relative">
-            <label for="mismatch-gene" class="form-label">Gene or PAO1 ID</label>
-            <input id="mismatch-gene" class="form-control" value="dnaN" required autocomplete="off">
+<div class="card">
+    <form id="mismatch-form" class="mismatch-form">
+        <div class="form-group">
+            <label for="mismatch-gene" class="form-label">Genes or PAO1 IDs</label>
+            <input id="mismatch-gene" class="form-control" value="{{ default_gene }}" required autocomplete="off">
             <small class="form-hint">Enter one or more comma-separated genes or PAO1 IDs.</small>
-            <label for="mismatch-condition" class="form-label" style="margin-top: 1rem;">Condition</label>
-            <select id="mismatch-condition" class="form-control" multiple size="5" style="margin-bottom: 1rem;">
-                {% for condition in conditions %}
-                <option value="{{ condition }}" {% if condition == default_condition %}selected{% endif %}>
-                    {{ condition }}
-                </option>
-                {% endfor %}
-            </select>
-            <button type="submit" class="btn btn-primary">Generate Plot</button>
         </div>
+        <div class="form-group">
+            <label for="mismatch-comparisons" class="form-label">Comparisons</label>
+            <select id="mismatch-comparisons" class="form-control" multiple size="8">
+                {% include 'comparison_options.html' %}
+            </select>
+            <p id="mismatch-panel-count" class="form-hint" role="status"></p>
+        </div>
+        <button type="submit" class="btn btn-primary">Generate Plot</button>
     </form>
-    <div id="mismatch-error" class="message message-error" hidden></div>
-    <div id="mismatch-loading" class="loading" hidden>
-        <div class="spinner"></div>
-        <p class="mt-2">Loading mismatch data...</p>
-    </div>
+    <div id="mismatch-error" class="message message-error" role="alert"{% if not link_error %} hidden{% endif %}>{{ link_error }}</div>
+    {% include 'loading.html' with loading_id='mismatch-loading' loading_text='Loading mismatch data...' %}
 </div>
 
 <div id="mismatch-results" hidden>
     <div class="card card--stacked">
         <div class="card-header-row">
-            <div id="mismatch-title" class="card-header card-header--flush"></div>
-            <button id="mismatch-download" class="btn btn-secondary">Download Plot</button>
+            <div class="card-header card-header--flush">Repression–fitness profiles</div>
+            <div class="btn-group">
+                <button id="mismatch-download-plot" type="button" class="btn btn-secondary">Download plot</button>
+                <button id="mismatch-download-data" type="button" class="btn btn-secondary">Download view CSV</button>
+                <a id="mismatch-share" class="btn btn-secondary" hidden>Link to this view</a>
+            </div>
         </div>
-        <div id="mismatch-plot" class="plot-area--tall"></div>
+        <div class="mismatch-columns-control">
+            <label for="mismatch-columns" class="form-label">Plots per row</label>
+            <select id="mismatch-columns" class="form-control">
+                <option value="auto">Auto</option>
+                {% for value in '1234' %}
+                <option value="{{ value }}"{% if value == default_columns %} selected{% endif %}>{{ value }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div id="mismatch-plot"></div>
+        <div id="mismatch-legend" class="mismatch-shared-legend" aria-label="Plot legend and descriptors"></div>
         <div class="message message-info">
-            Click a mismatch dot to automatically find and highlight its parent guide in the table below.
+            Click a mismatch dot to find and highlight its parent guide in the table below.
         </div>
     </div>
     <div class="table-container">
         <label for="mismatch-table-select" class="form-label">Table data</label>
         <select id="mismatch-table-select" class="form-control"></select>
-        <div id="mismatch-table-filter" class="table-filter-message" hidden></div>
         <div id="mismatch-table"></div>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+{% include 'plot_scripts.html' %}
+{% include 'table_scripts.html' %}
 <script>
     window.MISMATCH_DATA_URL = "{% url 'mismatch:get_data' %}";
-    window.GENE_LIST_URL = "{% url 'gene:gene_list' %}";
-    window.CSRF_TOKEN = '{{ csrf_token }}';
+    window.MISMATCH_AUTO_SUBMIT = {{ auto_submit|yesno:"true,false" }};
 </script>
-<script src="{% static 'js/gene_autocomplete.js' %}"></script>
-<script src="{% static 'js/table_filter.js' %}"></script>
-<script src="{% static 'js/mismatch_plot.js' %}?v=20261015"></script>
+<script src="{% static 'js/gene_autocomplete.js' %}?v={{ browser_revision }}"></script>
+<script src="{% static 'js/mismatch_browser.js' %}?v={{ browser_revision }}"></script>
 {% endblock %}

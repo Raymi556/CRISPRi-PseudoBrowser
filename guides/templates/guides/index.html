@@ -6,42 +6,58 @@
 {% block content %}
 <div class="page-header">
     <h1>Guides Browser</h1>
-    <p>Find and compare perfect guides for single-guide analysis</p>
+    <p>Browse guide data</p>
 </div>
 
-<div class="card card--compact">
-    <div class="selector-grid">
-        <div class="form-group form-group--relative">
-            <label for="guide-gene">Gene or PAO1 ID</label>
-            <input id="guide-gene" class="form-control" type="text"
-                   placeholder="e.g. mexX or PA2019" autocomplete="off">
+<div class="card">
+    <form id="guides-form" class="selector-grid">
+        <div class="form-group">
+            <label for="guides-gene" class="form-label">Gene or PAO1 ID</label>
+            <input id="guides-gene" class="form-control" type="text" placeholder="e.g. mexX or PA2019" autocomplete="off">
+        </div>
+        <div class="form-group">
+            <label for="guides-batch" class="form-label">Batch</label>
+            <select id="guides-batch" class="form-control">
+                <option value="">All batches</option>
+                {% for batch in batches %}<option value="{{ batch }}">{{ batch|upper }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="guides-comparison" class="form-label">Comparison</label>
+            <select id="guides-comparison" class="form-control">
+                <option value="">All comparisons in the selected batch</option>
+                {% include 'comparison_options.html' %}
+            </select>
         </div>
         <div class="form-group form-group--button">
-            <button id="guide-search" class="btn btn-primary" type="button">
-                Find Guides
-            </button>
+            <button class="btn btn-primary" type="submit">Find Guides</button>
         </div>
-    </div>
+    </form>
     <p class="form-hint">
-        Results rank perfect guides by the available Kawalek efficacy score,
-        then experimental guide effect.
+        Each row describes one guide in one comparison. Filter by batch or comparison to narrow the results.
     </p>
+    {% include 'guide_score_note.html' %}
 </div>
 
-<div id="guides-error" class="error-message" hidden></div>
-<div id="guides-results" class="card card--section guides-results-card" hidden>
-    <div class="table-container">
-        <table id="guide-ranking-table" class="table table--full-width display">
+<div id="guides-error" class="message message-error" role="alert" hidden></div>
+<div id="guides-results" class="card" hidden>
+    <p id="guides-context"></p>
+    <div class="btn-group">
+        <a id="guides-share" class="btn btn-secondary" hidden>Link to this view</a>
+        <button id="guides-download-data" type="button" class="btn btn-secondary">Download view CSV</button>
+    </div>
+    <div class="table-container table-container--flush">
+        <table id="guides-table" class="table">
             <thead>
                 <tr>
                     <th>Spacer</th>
-                    <th>Kawalek score</th>
+                    <th>This study</th>
+                    <th>CRISPRi-Pasteur</th>
+                    <th>MERF (CIAO)</th>
                     <th>Off-targets</th>
-                    <th>Median LFC</th>
-                    <th>Max |LFC|</th>
-                    <th>Median abundance</th>
-                    <th>Conditions</th>
-                    <th>Batches</th>
+                    <th>Adjusted log₂FC</th>
+                    <th>Mean abundance (T0)</th>
+                    <th>Comparison</th>
                 </tr>
             </thead>
             <tbody></tbody>
@@ -51,9 +67,10 @@
 {% endblock %}
 
 {% block extra_js %}
+{% include 'table_scripts.html' %}
 <script>
-    window.GUIDES_LIST_URL = "{% url 'gene:gene_list' %}";
+    window.GUIDES_DATA_URL = "{% url 'guides:get_data' %}";
 </script>
-<script src="{% static 'js/gene_autocomplete.js' %}"></script>
-<script src="{% static 'js/guides_browser.js' %}"></script>
+<script src="{% static 'js/gene_autocomplete.js' %}?v={{ browser_revision }}"></script>
+<script src="{% static 'js/guides_browser.js' %}?v={{ browser_revision }}"></script>
 {% endblock %}

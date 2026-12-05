@@ -1,0 +1,214 @@
+{
+ "format": 1,
+ "tables": {
+  "comparisons": {
+   "file": "comparisons.tsv.gz",
+   "rows": 21,
+   "sha256": "1f8bd72f9fcbf1e5f1c2bab6186f59edc1476923ce35bebd4e4a328f33d4b215",
+   "columns": [
+    "comparison_id",
+    "batch",
+    "raw_condition",
+    "display_label",
+    "comparison_class",
+    "comparison_order"
+   ]
+  },
+  "genes": {
+   "file": "genes.tsv.gz",
+   "rows": 5509,
+   "sha256": "cfc1340c5d52758997215b987b74c536d24809fde48f12984b6b2e923730e5b8",
+   "columns": [
+    "pao1_id",
+    "pa14_id",
+    "gene_name",
+    "product_name",
+    "category",
+    "feature_type",
+    "start",
+    "end",
+    "strand",
+    "operon",
+    "tu"
+   ]
+  },
+  "guides": {
+   "file": "guides.tsv.gz",
+   "rows": 72949,
+   "sha256": "ce4cba7af0b45e42fc2c8312186dc66d7e84d90dbb7084258159461f02f43c8e",
+   "columns": [
+    "identity_key",
+    "pao1_id",
+    "spacer",
+    "original",
+    "guide_type",
+    "y_pred",
+    "offset",
+    "tu",
+    "pam",
+    "downstream",
+    "off_target_n",
+    "mean_abund_50m",
+    "gc",
+    "predicted_efficacy_score",
+    "score_status"
+   ]
+  },
+  "guide_observations": {
+   "file": "guide_observations.tsv.gz",
+   "rows": 1447799,
+   "sha256": "aecd0ca792089cbaf122419704285d1fe404c497b0adeec21e23cb73fbe88987",
+   "columns": [
+    "identity_key",
+    "comparison_id",
+    "lfc",
+    "pvalue",
+    "lfc_adj",
+    "shift",
+    "base"
+   ]
+  },
+  "gene_summaries": {
+   "file": "gene_summaries.tsv.gz",
+   "rows": 114595,
+   "sha256": "b276ede4a1e33d75087468423f4e602f5c57c20d229b3d262c8164b134cecf2c",
+   "columns": [
+    "pao1_id",
+    "comparison_id",
+    "guide_type",
+    "med_lfc",
+    "p_stouffer",
+    "log10_p_stouffer",
+    "shift",
+    "base"
+   ]
+  },
+  "call_rules": {
+   "file": "call_rules.tsv.gz",
+   "rows": 12,
+   "sha256": "2a2bf8b9b1c5437896710befbd66861444cdb22dddf368a81ed4d029bdabd65b",
+   "columns": [
+    "comparison_id",
+    "source",
+    "p_cutoff",
+    "lower_lfc",
+    "upper_lfc"
+   ]
+  },
+  "gene_calls": {
+   "file": "gene_calls.tsv.gz",
+   "rows": 4183,
+   "sha256": "e60635e70808db09a9b7e68f04b71ee4b6ec07b511a1b1b887a1cf970c095521",
+   "columns": [
+    "comparison_id",
+    "pao1_id",
+    "call"
+   ]
+  },
+  "recurrence": {
+   "file": "recurrence.tsv.gz",
+   "rows": 238,
+   "sha256": "4b8839b0b352839be2ec4c6163b5989b16ec48ad3a94705ce79b8f96803b79af",
+   "columns": [
+    "pao1_id",
+    "sensitizing",
+    "protective"
+   ]
+  },
+  "guide_scores": {
+   "file": "guide_scores.tsv.gz",
+   "rows": 26602,
+   "sha256": "2c226fc626a8ffc1b967d710b58b928fa6e0b703f70816f1ae0b5e72bac9cf06",
+   "columns": [
+    "pao1_id",
+    "spacer",
+    "study_score",
+    "pasteur_score",
+    "ciao_score"
+   ]
+  },
+  "repression_profiles": {
+   "file": "repression_profiles.tsv.gz",
+   "rows": 119973,
+   "sha256": "e145433fa04a6ddfeaf419bce9d376c9de8567790bbecba5a611127269c36438",
+   "columns": [
+    "comparison_id",
+    "pao1_id",
+    "severity",
+    "sensitivity_y_pred",
+    "protection_y_pred",
+    "ek50",
+    "emax",
+    "n_points",
+    "n_perfect_guides",
+    "n_mismatch_guides",
+    "n_bins",
+    "sensitivity_status",
+    "ek50_status",
+    "fit_message"
+   ]
+  },
+  "profile_bins": {
+   "file": "profile_bins.tsv.gz",
+   "rows": 426792,
+   "sha256": "dad8985596c28cdda566abad503c5e29525924272df759ebb85bc0bf98f8d78a",
+   "columns": [
+    "comparison_id",
+    "pao1_id",
+    "y_pred",
+    "med_lfc",
+    "n"
+   ]
+  },
+  "profile_curves": {
+   "file": "profile_curves.tsv.gz",
+   "rows": 2701335,
+   "sha256": "857de646430a5e99093509d1e6d22644564089b378a111ffb3babb97f7b68ffa",
+   "columns": [
+    "comparison_id",
+    "pao1_id",
+    "dose",
+    "p",
+    "pmin",
+    "pmax"
+   ]
+  },
+  "mh_consensus": {
+   "file": "mh_consensus.tsv.gz",
+   "rows": 5713,
+   "sha256": "f5255d144652f8ae375e048f6b8ae96c485db8b882a0803a082f31c193d2a785",
+   "columns": [
+    "pao1_id",
+    "severity",
+    "sensitivity",
+    "ek50",
+    "n_severity",
+    "n_sensitivity",
+    "n_ek50"
+   ]
+  },
+  "pathway_records": {
+   "file": "pathway_records.tsv.gz",
+   "rows": 26135,
+   "sha256": "726f2321b453c8f96dd124f02c48c698c27f9b4921a936eca566c7a10e2e5f0b",
+   "columns": [
+    "dataset",
+    "pao1_id",
+    "gene_name",
+    "product_name",
+    "accession",
+    "term_name",
+    "category"
+   ]
+  },
+  "metadata": {
+   "file": "metadata.tsv.gz",
+   "rows": 6,
+   "sha256": "460b0cfe11c956deccb2da58a605704f0f9de101f9718a7953624b0570c89640",
+   "columns": [
+    "name",
+    "value"
+   ]
+  }
+ }
+}

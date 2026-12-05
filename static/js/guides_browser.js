@@ -1,85 +1,93 @@
-function showGuidesError(message) {
-    const error = document.getElementById('guides-error');
-    error.textContent = message;
-    error.hidden = false;
+/* Guides Browser: one row per full-match guide and comparison. */
+let guidesRequest = 0;
+let guideResults = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const input = document.getElementById('guides-gene');
+    const batch = document.getElementById('guides-batch');
+    const comparison = document.getElementById('guides-comparison');
+    new GeneAutocomplete(input);
+    batch.addEventListener('change', () => {
+        Array.from(comparison.options).forEach(option => {
+            option.disabled = Boolean(option.value && batch.value && option.dataset.batch !== batch.value);
+        });
+        if (comparison.selectedOptions[0]?.disabled) comparison.value = '';
+    });
+    document.getElementById('guides-form').addEventListener('submit', event => {
+        event.preventDefault();
+        loadGuideResults();
+    });
+    document.getElementById('guides-download-data').addEventListener('click', downloadGuidesView);
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('gene')) return;
+    input.value = params.get('gene');
+    for (const [key, select] of [['batch', batch], ['condition', comparison]]) {
+        const value = params.get(key) || '';
+        if (value && !Array.from(select.options).some(option => option.value === value)) {
+            return showMessage('guides-error', `Unknown ${key} in this link. Choose a current option.`);
+        }
+        select.value = value;
+    }
+    loadGuideResults();
+});
+
+function downloadGuidesView() {
+    if (!guideResults) return;
+    downloadViewCsv('guide_ranking.csv', guideResults.records.map(record => ({
+        PAO1_ID: guideResults.PAO1_ID,
+        gene_name: guideResults.gene,
+        spacer: record.spacer,
+        study_score: record.study_score,
+        pasteur_score: record.pasteur_score,
+        ciao_score: record.ciao_score,
+        off_target_n: record.off_target_n,
+        adjusted_log2FC: record.lfc_adj,
+        mean_abundance_T0: record.mean_abund_50m,
+        comparison: record.comparison
+    })));
 }
 
-function clearGuidesError() {
-    const error = document.getElementById('guides-error');
-    error.hidden = true;
-    error.textContent = '';
+function guideRowHtml(record) {
+    const number = (value, places) => Number.isFinite(value) ? value.toFixed(places) : 'NA';
+    return `<tr>
+        <td><code class="code-chip">${escapeBrowserText(record.spacer)}</code></td>
+        <td>${number(record.study_score, 3)}</td>
+        <td>${number(record.pasteur_score, 3)}</td>
+        <td>${number(record.ciao_score, 3)}</td>
+        <td>${escapeBrowserText(record.off_target_n ?? 'NA')}</td>
+        <td>${number(record.lfc_adj, 3)}</td>
+        <td>${number(record.mean_abund_50m, 0)}</td>
+        <td>${escapeBrowserText(record.comparison)}</td>
+    </tr>`;
 }
 
 function renderGuideResults(data) {
-    const body = document.querySelector('#guide-ranking-table tbody');
-    if ($.fn.dataTable.isDataTable('#guide-ranking-table')) {
-        $('#guide-ranking-table').DataTable().destroy();
-    }
-    body.innerHTML = data.records.map((record) => `
-        <tr>
-            <td><code class="code-chip">${record.spacer}</code></td>
-            <td>${record.kawalek_score === '' ? 'N/A' : Number(record.kawalek_score).toFixed(3)}</td>
-            <td>${record.off_target_n === '' ? 'N/A' : record.off_target_n}</td>
-            <td>${Number(record.median_lfc).toFixed(3)}</td>
-            <td>${Number(record.max_abs_lfc).toFixed(3)}</td>
-            <td>${Number(record.median_abundance).toFixed(2)}</td>
-            <td>${record.conditions}</td>
-            <td>${record.batches}</td>
-        </tr>
-    `).join('');
-
-    new DataTable('#guide-ranking-table', {
-        pageLength: 10,
-        lengthMenu: [10, 25, 50],
-        searching: true,
-        ordering: true,
-        layout: {
-            topStart: 'buttons',
-            topEnd: 'search',
-            bottomStart: 'pageLength',
-            bottomEnd: ['info', 'paging']
-        },
-        buttons: [
-            {extend: 'copyHtml5', text: 'Copy'},
-            {extend: 'excelHtml5', text: 'Excel'}
-        ],
+    destroyDataTable('#guides-table');
+    document.querySelector('#guides-table tbody').innerHTML = data.records.map(guideRowHtml).join('');
+    browserDataTable('#guides-table', {
         order: [[1, 'desc']],
-        language: {
-            info: 'Total entries: _TOTAL_',
-            paginate: {
-                previous: '← Previous',
-                next: 'Next →'
-            }
-        }
+        language: {emptyTable: 'No full-match guides measured in this selection.'}
     });
+    document.getElementById('guides-context').innerHTML =
+        `${geneLabelWithLocus(data.gene, data.PAO1_ID)} · ${escapeBrowserText(data.scope)}`;
     document.getElementById('guides-results').hidden = false;
+    document.getElementById('guides-download-data').disabled = !data.records.length;
 }
 
 async function loadGuideResults() {
-    clearGuidesError();
-    const query = document.getElementById('guide-gene').value.trim();
-    if (!query) {
-        showGuidesError('Enter a gene name or PAO1 ID.');
-        return;
-    }
+    const requestId = ++guidesRequest;
+    hideMessage('guides-error', 'guides-results');
+    const gene = document.getElementById('guides-gene').value.trim();
+    const batch = document.getElementById('guides-batch').value;
+    const condition = document.getElementById('guides-comparison').value;
+    if (!gene) return showMessage('guides-error', 'Enter a gene symbol or PAO1 locus ID.');
     try {
-        const response = await fetch(`/guides/api/data/?gene=${encodeURIComponent(query)}`);
-        const data = await response.json();
-        if (!response.ok) {
-            throw new Error(data.error || 'Unable to load guide data.');
-        }
+        const data = await getBrowserJson(window.GUIDES_DATA_URL, {gene, batch, condition});
+        if (requestId !== guidesRequest) return;
+        guideResults = data;
         renderGuideResults(data);
+        setViewLink('guides-share', {gene: data.PAO1_ID, batch, condition});
     } catch (error) {
-        showGuidesError(error.message);
+        if (requestId === guidesRequest) showMessage('guides-error', error);
     }
 }
-
-document.addEventListener('DOMContentLoaded', () => {
-    new GeneAutocomplete(document.getElementById('guide-gene'), {
-        apiUrl: window.GUIDES_LIST_URL
-    });
-    document.getElementById('guide-search').addEventListener('click', loadGuideResults);
-    document.getElementById('guide-gene').addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') loadGuideResults();
-    });
-});

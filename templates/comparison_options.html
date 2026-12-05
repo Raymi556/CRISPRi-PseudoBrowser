@@ -1,0 +1,7 @@
+{% for group, choices in comparison_groups %}
+<optgroup label="{{ group }}">
+    {% for choice in choices %}
+    <option value="{{ choice.id }}" data-batch="{{ choice.batch }}"{% if choice.id in selected_comparisons %} selected{% endif %}>{{ choice.label }}</option>
+    {% endfor %}
+</optgroup>
+{% endfor %}

@@ -9,71 +9,62 @@
     <p>Explore volcano plots for experimental conditions and identify significant hits</p>
 </div>
 
-<div class="card card--stacked" id="volcano-info-card">
-    <div class="card-header-row">
-        <form id="volcano-form" class="condition-selector-form">
-            <div class="condition-div">
-                <label for="condition-select" class="form-label">Condition</label>
-                <select id="condition-select" class="form-control">
-                    {% for condition in conditions %}
-                    <option value="{{ condition }}"
-                        {% if condition == default_condition %}selected{% endif %}>
-                        {{ condition }}
-                    </option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div class="form-group--relative condition-highlight-input condition-div">
-                <label for="highlight-genes" class="form-label">Genes to highlight</label>
-                <input id="highlight-genes" class="form-control"
-                       placeholder="Gene symbols or PAO1 IDs, comma-separated"
-                       autocomplete="off">
-                <small class="form-hint">Choose genes to highlight.</small>
-            </div>
-            <div class="condition-button-div">
-                <button type="submit" class="btn btn-primary">
-                    Generate Plot
-                </button>
-                <button id="download-plot" class="btn btn-secondary">Download Plot</button>
-            </div>
-        </form>
+<div class="card card--stacked">
+    <form id="condition-form" class="condition-form">
+        <div class="form-group">
+            <label for="condition-select" class="form-label">Comparison</label>
+            <select id="condition-select" class="form-control">
+                <option value=""{% if link_error %} selected{% endif %}>Choose a comparison</option>
+                {% include 'comparison_options.html' %}
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="condition-highlight" class="form-label">Genes to highlight</label>
+            <input id="condition-highlight" class="form-control" value="{{ default_highlight }}"
+                   placeholder="Gene symbols or PAO1 IDs, comma-separated" autocomplete="off">
+        </div>
+        <div class="form-group">
+            <label for="condition-label-count" class="form-label">Top hit labels</label>
+            <input id="condition-label-count" type="number" class="form-control" value="20" min="0" step="1">
+        </div>
+        <div class="form-group form-group--button btn-group">
+            <button type="submit" class="btn btn-primary">Generate Plot</button>
+            <button id="condition-download-plot" class="btn btn-secondary" type="button">Download plot</button>
+        </div>
+    </form>
+    <p id="condition-criteria" class="form-hint" hidden></p>
+    <p id="condition-warning" class="form-hint" role="status"></p>
+    <div class="btn-group">
+        <button id="condition-download-data" class="btn btn-secondary" type="button" hidden>Download view CSV</button>
+        <a id="condition-share" class="btn btn-secondary" hidden>Link to this view</a>
     </div>
-    <div id="error-message" class="message message-error message--spaced" hidden></div>
-    <div id="loading" class="loading" hidden>
-        <div class="spinner"></div>
-        <p class="mt-2">Loading data...</p>
-    </div>
-    <div class="plot-container plot-area--auto" id="plots-container" hidden>
-        <div id="volcano-plot" class="plot-area--tall"></div>
+    <div id="condition-error" class="message message-error" role="alert"{% if not link_error %} hidden{% endif %}>{{ link_error }}</div>
+    {% include 'loading.html' with loading_id='condition-loading' %}
+    <div id="condition-plots" class="plot-container" hidden>
+        <div id="condition-plot"></div>
         <div class="message message-info">
-            Click a gene dot to automatically find and highlight that gene in the table below.
+            Click a point to inspect its row, open the exact locus in Gene, or add it to Custom heatmap.
+            An outlined point indicates recurrent membership across T1 contrasts. Box or lasso selection
+            limits labels to the selected points; double-click to clear it.
         </div>
     </div>
 </div>
 
-<!-- Gene Selection Table - Full Width -->
-<div id="table-wrapper" hidden>
-    <div class="table-container">
-        <div class="section-body--tight section-body--flush mb-2">
-            <h3 class="text-primary mb-2">Significant Genes</h3>
-        </div>
-        <div id="genes-table-filter" class="table-filter-message" hidden></div>
-        <div id="genes-table-container"></div>
-    </div>
+<div id="condition-table-wrapper" class="table-container" hidden>
+    <h3 class="section-title">Called, Highlighted and Selected Genes</h3>
+    <div id="condition-table-filter" class="table-filter-message" hidden></div>
+    <div id="condition-table-container"></div>
 </div>
-
 {% endblock %}
 
 {% block extra_js %}
+{% include 'plot_scripts.html' %}
+{% include 'table_scripts.html' %}
 <script>
-    // The condition browser reads these globals during its own startup sequence.
-    window.CONDITIONS = {{ conditions|safe }};
-    window.VOLCANO_DATA_URL = "{% url 'condition:get_volcano_data' %}";
-    window.GENE_LIST_URL = "{% url 'gene:gene_list' %}";
-    window.CSRF_TOKEN = '{{ csrf_token }}';
+    window.CONDITION_DATA_URL = "{% url 'condition:get_volcano_data' %}";
+    window.GENE_URL = "{% url 'gene:index' %}";
+    window.CONDITION_LINK_ERROR = {{ link_error|yesno:"true,false" }};
 </script>
-<script src="{% static 'js/custom_slider.js' %}"></script>
-<script src="{% static 'js/table_filter.js' %}"></script>
-<script src="{% static 'js/gene_autocomplete.js' %}"></script>
-<script src="{% static 'js/volcano_plot.js' %}?v=20260429"></script>
+<script src="{% static 'js/gene_autocomplete.js' %}?v={{ browser_revision }}"></script>
+<script src="{% static 'js/condition_browser.js' %}?v={{ browser_revision }}"></script>
 {% endblock %}

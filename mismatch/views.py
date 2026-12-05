@@ -1,54 +1,45 @@
-import json
-
-from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
-from gene.data_loader import get_available_conditions
+from crispriseq_browser.api import json_api, read_json, string_list
+from gene.data_loader import comparison_groups, default_comparison, resolve_comparisons, resolve_gene
+from .analysis import prepare_mismatch_panels
 
-from .analysis import prepare_mismatch_data, prepare_mismatch_panels
+COLUMN_CHOICES = ('auto', '1', '2', '3', '4')
 
 
 def index(request):
-    conditions = get_available_conditions()
-    return render(
-        request,
-        "mismatch/index.html",
-        {
-            "conditions": conditions,
-            "default_condition": conditions[0] if conditions else "",
-        },
-    )
-
-
-@require_http_methods(["POST"])
-def get_data(request):
+    requested = request.GET.getlist('condition') or [default_comparison()]
+    columns = request.GET.get('columns', 'auto')
     try:
-        payload = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({"error": "Request body must be valid JSON."}, status=400)
+        selected = [row.comparison_id for row in resolve_comparisons(requested)]
+        warning = '' if columns in COLUMN_CHOICES else 'Plots per row must be Auto or 1–4.'
+    except ValueError as exc:
+        selected, warning = [], str(exc)
+    return render(request, 'mismatch/index.html', {
+        'comparison_groups': comparison_groups(),
+        'selected_comparisons': selected,
+        'default_gene': request.GET.get('gene', 'dnaN'),
+        'default_columns': columns if columns in COLUMN_CHOICES else 'auto',
+        'auto_submit': 'gene' in request.GET and not warning,
+        'link_error': warning,
+    })
 
-    raw_genes = payload.get("genes")
-    raw_conditions = payload.get("conditions")
-    genes = raw_genes if isinstance(raw_genes, list) else [payload.get("gene", "")]
-    conditions = (
-        raw_conditions
-        if isinstance(raw_conditions, list)
-        else [payload.get("condition", "")]
-    )
-    genes = [str(gene).strip() for gene in genes if str(gene).strip()]
-    conditions = [
-        str(condition).strip()
-        for condition in conditions
-        if str(condition).strip()
-    ]
-    if not genes or not conditions:
-        return JsonResponse({"error": "Gene and condition are required."}, status=400)
 
-    if len(genes) == 1 and len(conditions) == 1:
-        result = prepare_mismatch_data(genes[0], conditions[0])
-    else:
-        result = prepare_mismatch_panels(genes, conditions)
-    if "error" in result:
-        return JsonResponse(result, status=404 if len(genes) == 1 and len(conditions) == 1 else 400)
-    return JsonResponse(result)
+@require_http_methods(['POST'])
+@json_api
+def get_data(request):
+    payload = read_json(request, 'Enter a gene and select a comparison.')
+    values = string_list(payload.get('genes', [payload.get('gene', '')]),
+                         'Enter gene symbols or locus IDs separated by commas.')
+    genes = {}
+    for value in filter(None, (value.strip() for value in values)):
+        try:
+            gene = resolve_gene(value)
+            genes.setdefault(gene.pao1_id, gene)
+        except (ValueError, LookupError):
+            genes.setdefault(value.lower(), value)  # Its panel explains the error.
+    if not genes:
+        raise ValueError('Enter at least one gene symbol or PAO1 locus ID.')
+    comparisons = resolve_comparisons(payload.get('conditions', [payload.get('condition', '')]))
+    return prepare_mismatch_panels(list(genes.values()), comparisons)

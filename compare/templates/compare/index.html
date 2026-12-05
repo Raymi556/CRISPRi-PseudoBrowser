@@ -1,48 +1,103 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Compare - CRISPRi-seq{% endblock %}
+{% block title %}Custom heatmap - CRISPRi-seq{% endblock %}
 
 {% block content %}
 <div class="page-header">
-    <h1>Gene Set Comparison</h1>
-    <p>Review starred genes, remove entries, and render a clustered heatmap across all conditions.</p>
+    <h1>Custom heatmap</h1>
+    <p>Select genes directly or add members of a KEGG, GO or COG term.</p>
 </div>
 
-<div class="content-grid content-grid--two-start">
-    <!-- Starred-gene list: compact panel that stays aligned with the heatmap controls. -->
-    <div class="card card--compact">
-        <div class="card-header">Starred Genes</div>
+<div class="card">
+    <div class="card-header">Selected genes</div>
+    <label for="compare-gene-input" class="form-label">
+        Edit gene symbols or PAO1 IDs, separated by commas or new lines
+    </label>
+    <textarea id="compare-gene-input" class="form-control" rows="5" placeholder="ftsZ, atpI or PA0002"></textarea>
+    <p id="compare-gene-count" class="form-hint"></p>
+    <p class="form-hint">
+        Up to {{ max_genes }} genes; larger heatmaps draw slowly and their gene labels become unreadable.
+    </p>
+    <button id="compare-update-genes" class="btn btn-secondary" type="button">Apply list</button>
+    <div id="compare-message" class="message message-info" hidden></div>
+    <div id="compare-error" class="message message-error" role="alert" hidden></div>
+</div>
 
-        <div id="starred-genes-container" class="list-box list-box--scroll list-box--tall list-box--input btn--spaced-bottom"></div>
-
-        <button id="refresh-heatmap" class="btn btn-primary full-width btn--spaced-bottom">Generate Heatmap</button>
-
-        <div id="compare-message" class="message message-info message--spaced" hidden></div>
-        <div id="compare-error" class="message message-error message--spaced" hidden></div>
-    </div>
-
-    <div id="heatmap-card" class="card card--compact card--stacked card--heatmap" hidden>
-        <div class="card-header-row">
-            <div class="card-header card-header--flush">Heatmap</div>
-            <button id="download-plot" class="btn btn-secondary" hidden>Download Plot</button>
+<div class="card">
+    <div class="card-header">Add genes by pathway or function</div>
+    <form id="compare-term-form" class="content-grid content-grid--two">
+        <div>
+            <div class="form-group">
+                <label for="compare-dataset" class="form-label">Annotation</label>
+                <select id="compare-dataset" class="form-control">
+                    {% for dataset in datasets %}
+                    <option value="{{ dataset.key }}"{% if dataset.key == default_dataset %} selected{% endif %}>{{ dataset.label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="compare-term-search" class="form-label">Pathway or term</label>
+                <input id="compare-term-search" class="form-control" placeholder="Accession or name" autocomplete="off">
+                <div id="compare-term-dropdown" class="autocomplete-dropdown" hidden></div>
+            </div>
         </div>
-        <div id="heatmap-plot" class="plot-area--auto"></div>
-    </div>
+        <div>
+            <span class="form-label">Genes linked to selected term</span>
+            <label class="checkbox-label"><input id="compare-select-all" type="checkbox"> Select all</label>
+            <div id="compare-term-genes" class="list-box">
+                <div class="list-box__placeholder">Select a term to list genes.</div>
+            </div>
+            <p id="compare-selection-count" class="form-hint"></p>
+            <button type="submit" class="btn btn-primary">Add selected genes</button>
+        </div>
+    </form>
+    <div id="compare-term-message" class="message message-info" hidden></div>
+    <div id="compare-term-error" class="message message-error" role="alert" hidden></div>
+    <details id="compare-records">
+        <summary>Browse annotation records</summary>
+        <div id="compare-records-title" class="card-header"></div>
+        <div id="compare-records-container" class="table-container table-container--flush"></div>
+    </details>
 </div>
 
-<div id="compare-loading" class="loading loading--compact" hidden>
-    <div class="spinner"></div>
-    <p class="mt-2">Loading heatmap...</p>
+<div class="card">
+    <label for="compare-comparisons" class="form-label">Comparisons</label>
+    <select id="compare-comparisons" class="form-control" size="11" multiple>
+        {% include 'comparison_options.html' %}
+    </select>
+    <p class="form-hint">Leave unselected to include all comparisons.</p>
+    <label class="checkbox-label">
+        <input id="compare-significance" type="checkbox"> Mark significant genes with a circle
+    </label>
+    <button id="compare-generate" class="btn btn-primary full-width" type="button">Generate heatmap</button>
+</div>
+
+{% include 'loading.html' with loading_id='compare-loading' loading_text='Loading heatmap...' %}
+<div id="compare-heatmap-card" class="card" hidden>
+    <div class="card-header-row">
+        <div class="card-header card-header--flush">Heatmap</div>
+        <div class="btn-group">
+            <button id="compare-download-plot" class="btn btn-secondary" type="button">Download plot</button>
+            <button id="compare-download-data" class="btn btn-secondary" type="button">Download view CSV</button>
+        </div>
+    </div>
+    <div id="compare-heatmap"></div>
+    <p id="compare-coverage" class="form-hint heatmap-caption"></p>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+{% include 'plot_scripts.html' %}
+{% include 'table_scripts.html' %}
 <script>
-    window.COMPARE_STARRED_URL = "{% url 'compare:starred_genes' %}";
-    window.COMPARE_REMOVE_STARRED_URL = "{% url 'compare:remove_starred_gene' %}";
+    window.COMPARE_SELECTED_URL = "{% url 'compare:starred_genes' %}";
+    window.COMPARE_UPDATE_URL = "{% url 'compare:update_genes' %}";
     window.COMPARE_HEATMAP_URL = "{% url 'compare:heatmap' %}";
-    window.CSRF_TOKEN = '{{ csrf_token }}';
+    window.COMPARE_RECORDS_URL = "{% url 'compare:dataset_records' %}";
+    window.COMPARE_TERMS_URL = "{% url 'compare:terms' %}";
+    window.COMPARE_TERM_GENES_URL = "{% url 'compare:term_genes' %}";
+    window.COMPARE_SYNC_URL = "{% url 'compare:sync_starred' %}";
 </script>
-<script src="{% static 'js/compare_browser.js' %}?v=202605022"></script>
+<script src="{% static 'js/compare_browser.js' %}?v={{ browser_revision }}"></script>
 {% endblock %}

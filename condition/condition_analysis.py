@@ -1,96 +1,55 @@
-"""Condition-level analysis for the manuscript-subset browser data."""
+"""Gene effects and frozen study calls for the selected comparison."""
+from collections import Counter
+from math import log10
 
-import numpy as np
-from downloads.models import Comparison, GeneConditionSummary
+from downloads.lookups import get_call, get_call_rule, get_recurrence
+from downloads.models import GeneConditionSummary
+from gene.data_loader import resolve_comparison, resolve_gene
 
 
-def prepare_volcano_data(
-    condition, lfc_threshold=1.0, fdr_threshold=0.05, highlight_genes=None
-):
-    """Prepare volcano data using the imported comparison significance rule."""
-    del lfc_threshold, fdr_threshold
-    lfc_cutoff = 1.0
-    p_cutoff = 0.05
-    highlight_ids = {
-        str(value).strip().lower()
-        for value in (highlight_genes or [])
-        if str(value).strip()
-    }
-    selected = list(
-        GeneConditionSummary.objects.filter(
-            comparison__display_label=condition,
-            guide_type__iexact="perfect",
-        ).values(
-            "gene__pao1_id",
-            "gene__gene_name",
-            "gene__product_name",
-            "gene__category",
-            "gene__feature_type",
-            "comparison__batch",
-            "comparison__comparison_class",
-            "med_lfc",
-            "p_stouffer",
-            "log10_p_stouffer",
-            "is_significant",
-        )
+def prepare_volcano_data(condition, highlight_genes=()):
+    comparison = resolve_comparison(condition)
+    highlighted, warnings = set(), []
+    for value in dict.fromkeys(highlight_genes):
+        try:
+            highlighted.add(resolve_gene(value).pao1_id)
+        except (ValueError, LookupError) as exc:
+            warnings.append(str(exc))
+
+    rows = GeneConditionSummary.objects.filter(comparison=comparison, guide_type='perfect').values(
+        'gene__pao1_id', 'gene__gene_name', 'gene__product_name', 'med_lfc', 'p_stouffer', 'log10_p_stouffer',
     )
-    if not selected:
-        return {'error': f'No data found for condition {condition}'}
-
     records = []
-    for row in selected:
-        if row["med_lfc"] is None or row["p_stouffer"] is None:
+    for row in rows:
+        pao1_id, lfc, pvalue = row['gene__pao1_id'], row['med_lfc'], row['p_stouffer']
+        measured = lfc is not None and pvalue is not None
+        if not measured and pao1_id not in highlighted:
             continue
-        log10_p = row["log10_p_stouffer"]
-        if log10_p is None:
-            log10_p = -np.log10(max(row["p_stouffer"], 1e-300))
-        is_significant = (
-            abs(float(row["med_lfc"])) > lfc_cutoff
-            and float(row["p_stouffer"]) < p_cutoff
-        )
+        log_p = row['log10_p_stouffer']
+        if measured and log_p is None:
+            log_p = -log10(max(pvalue, 1e-300))
+        call = get_call(comparison.comparison_id, pao1_id, measured)
         records.append({
-            'PAO1_ID': row['gene__pao1_id'],
-            'gene_name': row['gene__gene_name'] or row['gene__pao1_id'],
+            'PAO1_ID': pao1_id,
+            'gene_name': row['gene__gene_name'],
             'product_name': row['gene__product_name'],
-            'lfc': float(row['med_lfc']),
-            'fdr': float(row['p_stouffer']),
-            'log10_fdr': float(log10_p),
-            'is_significant': is_significant,
-            'direction': (
-                'sensitizing' if is_significant and float(row['med_lfc']) < 0
-                else 'protective' if is_significant else 'not_significant'
-            ),
-            'recurrence_membership': None,
-            'highlighted': (
-                str(row['gene__pao1_id']).lower() in highlight_ids
-                or str(row['gene__gene_name'] or '').lower() in highlight_ids
-            ),
-            'category': row['gene__category'],
-            'feature_type': row['gene__feature_type'],
-            'batch': row['comparison__batch'],
-            'comparison_class': row['comparison__comparison_class'],
+            'lfc': lfc,
+            'p_stouffer': pvalue,
+            'neg_log10_p': log_p,
+            'call': call,
+            'is_significant': call not in (None, 'not_significant'),
+            'recurrence': get_recurrence(pao1_id),
+            'highlighted': pao1_id in highlighted,
         })
 
+    for pao1_id in sorted(highlighted - {record['PAO1_ID'] for record in records}):
+        warnings.append(f'{pao1_id} has no measurements in this comparison.')
+    counts = Counter(record['call'] for record in records)
     return {
-        'condition': condition,
+        'condition': comparison.display_label,
+        'comparison_id': comparison.comparison_id,
+        'rule': get_call_rule(comparison.comparison_id),
         'records': records,
-        'total_genes': len(records),
-        'significant_genes': sum(record['is_significant'] for record in records),
-        'lfc_threshold': lfc_cutoff,
-        'fdr_threshold': p_cutoff,
-        'negative_lfc_threshold': -lfc_cutoff,
-        'positive_lfc_threshold': lfc_cutoff,
-        'significance_rule': 'abs(log2FC) > 1 and Stouffer p-value < 0.05',
-        'max_log10_fdr': max(
-            (record['log10_fdr'] for record in records), default=0.0
-        ),
-        'highlighted_inputs': sorted(highlight_ids),
+        'counts': {key: counts[key] for key in ('sensitizing', 'protective', 'depleted', 'enriched') if counts[key]},
+        'warnings': warnings,
     }
-
-
-def get_volcano_conditions():
-    """Return all prepared display conditions."""
-    return list(
-        Comparison.objects.order_by("batch", "comparison_order")
-        .values_list("display_label", flat=True)
-    )
