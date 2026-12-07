@@ -1,0 +1,211 @@
+/* Containers Wrapper - Side by Side Layout */
+.containers-wrapper {
+    display: flex;
+    gap: 2rem;
+    max-width: 1800px;
+    margin: 0 auto;
+    padding: 2rem;
+}
+
+.column {
+    float: left;
+    width: 50%;
+    margin-bottom: -1rem;
+}
+
+.left {
+    padding-right: 0.5rem;
+}
+
+.right {
+    padding-left: 0.5rem;
+}
+
+/* Main Container */
+.splicex-container {
+    flex: 1;
+    background: var(--splicex-color-surface);
+    border-left: 3px solid var(--splicex-color-accent-red);
+    border-top: 1px solid rgba(239, 68, 68, 0.2);
+    border-right: 1px solid rgba(239, 68, 68, 0.2);
+    border-bottom: 1px solid rgba(239, 68, 68, 0.2);
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+    padding: 2.5rem;
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.15);
+    position: relative;
+}
+
+/* Page Title */
+.splicex-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #f9fafb;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 2rem;
+    padding-bottom: 1rem;
+    border-bottom: 2px solid var(--splicex-color-accent-red-dark);
+    position: relative;
+}
+
+
+/* Help Button */
+.help-btn {
+    display: inline-block;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin-left: 0.5rem;
+    cursor: pointer;
+    opacity: 0.7;
+    transition: all 0.2s ease;
+    position: relative;
+    top: -2px;
+}
+
+.help-btn:hover {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+.help-btn img {
+    filter: brightness(0) saturate(100%) invert(48%) sepia(79%) saturate(2476%) hue-rotate(336deg) brightness(100%) contrast(119%);
+}
+
+/* Help Text */
+.help-text {
+    display: none;
+    font-size: 0.85rem;
+    color: #d1d5db;
+    margin-top: 0.5rem;
+    line-height: 1.5;
+    padding: 0.75rem;
+    background: rgba(239, 68, 68, 0.05);
+    border-left: 2px solid var(--splicex-color-accent-red);
+    border-radius: 0;
+}
+
+.help-text.show {
+    display: block;
+}
+
+/* Buttons */
+.btn-submit-splicex {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--splicex-color-accent-red), #dc2626);
+    color: var(--splicex-color-text-primary);
+    padding: 1rem 2.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    border: 2px solid var(--splicex-color-accent-red);
+    border-radius: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 70%, 95% 100%, 0 100%);
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 20px rgba(239, 68, 68, 0.4);
+    width: 100%;
+    margin-top: 2rem;
+}
+
+.btn-submit-splicex::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.5s ease;
+}
+
+.btn-submit-splicex:hover {
+    background: linear-gradient(135deg, #ff1744, var(--splicex-color-accent-red));
+    transform: translateY(-2px);
+    box-shadow: 0 0 30px rgba(239, 68, 68, 0.6);
+}
+
+.btn-submit-splicex:hover::before {
+    left: 100%;
+}
+
+.btn-submit-splicex:active {
+    transform: translateY(0);
+}
+
+.loading-spinner {
+    display: none;
+    margin-left: 0.5rem;
+}
+
+.loading-spinner.show {
+    display: inline-block;
+}
+
+/* Error Messages */
+.errorlist {
+    list-style: none;
+    padding: 0;
+    margin: 0.5rem 0;
+}
+
+.errorlist li {
+    color: var(--splicex-color-text-primary);
+    font-size: var(--splicex-font-size-sm);
+    padding: 0.5rem;
+    background: rgba(255, 23, 68, 0.1);
+    border-left: 2px solid var(--splicex-color-accent-red);
+    margin-bottom: 0.2rem;
+}
+
+/* Responsive Design */
+@media (max-width: 1200px) {
+    .containers-wrapper {
+        flex-direction: column;
+        gap: 2rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .splicex-container {
+        padding: 1.5rem;
+    }
+    
+    .containers-wrapper {
+        padding: 1rem;
+    }
+    
+    .splicex-title {
+        font-size: 1.6rem;
+    }
+    
+    .btn-submit-splicex {
+        padding: 0.9rem 2rem;
+        font-size: 0.95rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .splicex-title {
+        font-size: 1.4rem;
+    }
+    
+    .form-control,
+    .form-select {
+        font-size: 0.9rem;
+        padding: 0.65rem 0.85rem;
+    }
+}
+/* Load Previous Results block (below New Analysis / Additional Options) */
+.import-wrapper {
+    padding-top: 0;
+}
+
+.import-intro {
+    display: block;
+    margin: 0.75rem 0 1rem;
+}

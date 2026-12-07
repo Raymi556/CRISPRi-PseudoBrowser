@@ -1,0 +1,485 @@
+/* ============================================
+   GENERAL CHARTS
+   ============================================ */
+
+/* Chart container styling */
+.chart-placeholder {
+  padding: 2rem;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%);
+  height: 100%;
+}
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+}
+
+.charts-grid .chart-wide { grid-column: 1 / -1; }
+
+.chart-card-title {
+    font-size: 1.3rem;
+    color: var(--splicex-color-text-primary);
+    margin-bottom: 1rem;
+}
+
+.chart-actions {
+    text-align: center;
+    margin-top: 1rem;
+}
+
+.chart-options input[type="number"] {
+    width: 5.5rem;
+}
+
+/* Event IDs that match the active chart filter */
+#geneSummaryTable .event-id-link {
+    color: var(--splicex-color-text-primary);
+    font-weight: var(--splicex-font-weight-semibold)
+}
+
+#geneSummaryTable .event-id-link:hover {
+    color: var(--splicex-color-accent-red-hover);
+}
+
+#geneSummaryTable .event-id-link.is-match {
+    color: var(--splicex-color-accent-red);
+    font-weight: var(--splicex-font-weight-semibold);
+}
+
+/* Plotly chart specific overrides */
+.js-plotly-plot .plotly .modebar {
+    background-color: var(--splicex-color-bg-medium) !important;
+    padding: 2px !important;
+}
+
+.js-plotly-plot .plotly .modebar-btn {
+    color: var(--splicex-color-text-secondary) !important;
+}
+
+.js-plotly-plot .plotly .modebar-btn:hover {
+    background-color: var(--splicex-color-red-primary) !important;
+    color: var(--splicex-color-text-primary) !important;
+}
+
+.js-plotly-plot .plotly .modebar-btn.active {
+    background-color: var(--splicex-color-red-dark) !important;
+    color: var(--splicex-color-text-primary) !important;
+}
+
+.js-plotly-plot .main-svg {
+    background: transparent !important;
+}
+
+/* Chart loading state */
+.chart-loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 400px;
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-base);
+}
+
+.chart-loading::before {
+    content: "";
+    display: inline-block;
+    width: 24px;
+    height: 24px;
+    margin-right: var(--splicex-space-3);
+    border: 3px solid var(--splicex-color-border);
+    border-top-color: var(--splicex-color-red-primary);
+    border-radius: 50%;
+    animation: chart-spinner 0.8s linear infinite;
+}
+
+@keyframes chart-spinner {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Chart empty state */
+.chart-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    color: var(--splicex-color-text-muted);
+    font-size: var(--splicex-font-size-base);
+    text-align: center;
+    padding: var(--splicex-space-6);
+}
+
+/* `hidden` loses to display:flex in .chart-empty without this */
+.chart-empty[hidden],
+.chart-loading:empty[hidden] {
+    display: none;
+}
+
+#chart-domains {
+    overflow-x: auto;
+}
+
+.plotly .legend .bg {
+  stroke: none !important;
+  stroke-width: 0 !important;
+  stroke-opacity: 0 !important;
+  fill: rgb(10,10,10) !important;
+  fill-opacity: 0 !important;
+}
+
+.title-with-info {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* ============================================
+   DOWNLOAD CHART
+   ============================================ */
+
+.chart-download {
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    background: transparent;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.chart-download:hover {
+    background-color: #ef4444;
+    color: #ffffff;
+}
+
+/* ============================================
+   GO CHART
+   ============================================ */
+
+#chart-go { overflow-x: auto; }
+
+/* GO category selector */
+.go-category-selector { 
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem; 
+}
+
+.go-category-btn.active {
+    background: var(--splicex-color-accent-red-dark);
+    color: var(--splicex-color-text-primary);
+    font-weight: var(--splicex-font-weight-semibold);
+}
+
+.go-category-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.go-category-count {
+    opacity: 0.75;
+}
+
+/* GO chart options */
+.chart-options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem; margin-bottom: 1rem;
+    color: var(--splicex-color-text-primary);
+    font-size: var(--splicex-font-size-sm);
+    font-weight: var(--splicex-font-weight-semibold);
+}
+
+.chart-options select,
+input[type="number"] {
+    background: var(--splicex-color-bg-primary);
+    color: var(--splicex-color-text-primary);
+    border: 1px solid var(--splicex-color-border);
+    padding: 2px 6px;
+    margin-left: var(--splicex-space-xs);
+}
+
+.chart-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--splicex-space-sm);
+}
+
+/* Toggle switch; overrides the global checkbox style in theme.css for this control only */
+.go-switch { cursor: pointer; user-select: none; }
+
+.go-switch input[type="checkbox"] {
+    box-sizing: border-box;
+    left: auto;                      /* undo theme.css left: 5% */
+    top: auto;                       /* undo theme.css top: 35% */
+    width: 2.2rem;
+    height: 1.2rem;
+    border-radius: 999px;
+    background-color: var(--splicex-color-bg-secondary);
+}
+
+.go-switch input[type="checkbox"]::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--splicex-color-text-secondary);
+    transform: translateY(-50%);
+    transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.go-switch input[type="checkbox"]:checked {
+    background-color: var(--splicex-color-accent-red-dark);
+    border-color: var(--splicex-color-accent-red);
+}
+
+.go-switch input[type="checkbox"]:checked::before {
+    background: var(--splicex-color-text-primary);
+    transform: translate(calc(1.4rem - 8px), -50%);   /* track width − knob − borders − padding */
+}
+
+.go-switch input[type="checkbox"]:checked::after { content: none; }   /* drop theme.css checkmark */
+
+.go-switch:hover input[type="checkbox"] { border-color: var(--splicex-color-accent-red-hover); }
+/* ============================================
+   HEATMAPS (event heatmap + GO × event type)
+   ============================================ */
+
+#chart-event-heatmap,
+#chart-go-heatmap {
+    overflow-x: auto;
+}
+
+.hm-basket {
+    margin-bottom: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--splicex-color-border);
+}
+
+.hm-basket .chart-options button { margin: 0; }
+
+.hm-paste {
+    display: flex;
+    gap: var(--splicex-space-sm);
+    align-items: stretch;
+    margin-bottom: var(--splicex-space-sm);
+}
+
+.hm-paste textarea {
+    flex: 1;
+    min-height: 2.5rem;
+    resize: vertical;
+    padding: 0.4rem 0.6rem;
+    background: var(--splicex-color-bg-primary);
+    color: var(--splicex-color-text-primary);
+    border: 1px solid var(--splicex-color-border);
+    font-size: var(--splicex-font-size-sm);
+}
+
+.hm-paste textarea:focus {
+    outline: none;
+    border-color: var(--splicex-color-accent-red);
+}
+
+.hm-hint {
+    margin: 0 0 var(--splicex-space-sm);
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-xs);
+}
+
+.hm-basket-head {
+    margin-bottom: 0.35rem;
+    color: var(--splicex-color-text-primary);
+    font-size: var(--splicex-font-size-sm);
+}
+
+.hm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    max-height: 7.5rem;
+    overflow-y: auto;
+}
+
+.hm-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    background: var(--splicex-color-surface);
+    border: 1px solid var(--splicex-color-border);
+    color: var(--splicex-color-text-primary);
+    font-size: var(--splicex-font-size-xs);
+}
+
+.hm-chip button {
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--splicex-color-text-secondary);
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.hm-chip button:hover { color: var(--splicex-color-accent-red); }
+
+/* ============================================
+   GENES SUMMARY EVENT FILTER
+   ============================================ */
+
+.event-filter {
+    margin-bottom: var(--splicex-space-lg);
+    border: 1px solid var(--splicex-color-border);
+    background: var(--splicex-color-bg-secondary);
+}
+
+.event-filter.is-active { border-color: var(--splicex-color-accent-red); }
+
+.event-filter-summary {
+    list-style: none;               /* hide the default disclosure triangle; .ef-toggle replaces it */
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--splicex-space-md);
+    padding: 0.75rem 1rem;
+    color: var(--splicex-color-text-primary);
+    font-weight: var(--splicex-font-weight-semibold);
+    cursor: pointer;
+    user-select: none;
+}
+
+.event-filter-summary::-webkit-details-marker { display: none; }
+
+.ef-title { margin-right: auto; }
+
+/* Show / Hide button in the header (the panel is closed by default) */
+.ef-toggle {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--splicex-color-accent-red);
+    color: var(--splicex-color-accent-red);
+    font-size: var(--splicex-font-size-xs);
+    font-weight: var(--splicex-font-weight-semibold);
+    white-space: nowrap;
+    transition: var(--splicex-transition-base);
+}
+
+.event-filter-summary:hover .ef-toggle {
+    background: var(--splicex-color-accent-red);
+    color: var(--splicex-color-text-primary);
+}
+
+.ef-toggle-show::before { content: '▸ '; }
+.ef-toggle-hide::before { content: '▾ '; }
+.ef-toggle-hide,
+.event-filter[open] .ef-toggle-show { display: none; }
+.event-filter[open] .ef-toggle-hide { display: inline; }
+
+.ef-status {
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-sm);
+    font-weight: var(--splicex-font-weight-normal);
+}
+
+.event-filter.is-active .ef-status { color: var(--splicex-color-accent-red); }
+
+.ef-hint {
+    margin: 0 1rem 0.75rem;
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-xs);
+}
+
+.ef-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 0.75rem;
+    padding: 0 1rem;
+}
+
+.ef-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0.6rem 0.75rem 0.75rem;
+    border: 1px solid var(--splicex-color-border);
+    min-width: 0;
+}
+
+.ef-group legend {
+    float: none;
+    width: auto;
+    margin: 0;
+    padding: 0 0.35rem;
+    color: var(--splicex-color-text-primary);
+    font-size: var(--splicex-font-size-sm);
+    font-weight: var(--splicex-font-weight-semibold);
+}
+
+.ef-group > label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-sm);
+}
+
+.ef-group input[type="number"],
+.ef-group input[type="text"],
+.ef-group select {
+    width: 8.5rem;
+    padding: 2px 6px;
+    background: var(--splicex-color-bg-primary);
+    color: var(--splicex-color-text-primary);
+    border: 1px solid var(--splicex-color-border);
+    font-size: var(--splicex-font-size-sm);
+}
+
+.ef-group input:focus,
+.ef-group select:focus {
+    outline: none;
+    border-color: var(--splicex-color-accent-red);
+}
+
+.ef-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    max-height: 11rem;
+    overflow-y: auto;
+}
+
+.ef-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--splicex-color-text-primary);
+    font-size: var(--splicex-font-size-sm);
+    cursor: pointer;
+}
+
+/* undo theme.css positioning of the global checkbox */
+.ef-check input[type="checkbox"] { left: auto; top: auto; flex-shrink: 0; }
+
+.ef-count {
+    margin-left: auto;
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-xs);
+}
+
+.ef-none {
+    color: var(--splicex-color-text-secondary);
+    font-size: var(--splicex-font-size-xs);
+}
+
+.ef-actions {
+    padding: 0.75rem 1rem 1rem;
+    text-align: right;
+}

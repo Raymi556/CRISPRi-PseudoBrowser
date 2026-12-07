@@ -2,10 +2,12 @@
 const COMPARISON_COLORS = [
     '#dc2626', '#2563eb', '#16a34a', '#ea580c', '#0891b2', '#4f46e5', '#9333ea', '#db2777', '#ca8a04'
 ];
-const OPERON_COLORS = ['#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0891b2', '#4f46e5', '#9333ea', '#db2777'];
 let currentData = null;
 let geneRequest = 0;
 let geneRangeTimer = null;
+const hiddenTraces = new Set();
+let originalRegion = null;
+let mismatchUrl = '';
 
 document.addEventListener('DOMContentLoaded', () => {
     const windowInput = document.getElementById('gene-window-input');
@@ -23,30 +25,36 @@ document.addEventListener('DOMContentLoaded', () => {
         storageKey: 'geneWindowSize',
         useSavedValue: !window.GENE_AUTO_SUBMIT
     });
-    document.getElementById('gene-download-plot').addEventListener('click', () => {
+    document.getElementById('gene-download-plot').addEventListener('click', async event => {
+        const button = event.currentTarget;
+        button.disabled = true;
         try {
-            showPlotExportMenu(document.getElementById('gene-plot'), 'gene_plot');
+            await exportPlotImages([document.getElementById('gene-plot')], 'gene_plot', 'png', true);
         } catch (error) {
             showMessage('gene-error', error);
+        } finally {
+            button.disabled = false;
         }
+    });
+    document.getElementById('gene-mismatch-link').addEventListener('click', () => {
+        if (mismatchUrl) window.location.href = mismatchUrl;
     });
     document.getElementById('gene-add-compare').addEventListener('click', () => {
         if (currentData) addGenesToCompare([currentData.target_gene.PAO1_ID], 'gene-action-status');
     });
-    document.getElementById('gene-download-data').addEventListener('click', downloadGeneView);
-    if (window.GENE_AUTO_SUBMIT) loadGeneData(window.GENE_INITIAL_REGION);
+    if (window.GENE_AUTO_SUBMIT) loadGeneData();
 });
 
-function downloadGeneView() {
-    if (!currentData) return;
-    const ids = new Map(currentData.comparisons.map(row => [row.label, row.id]));
-    downloadViewCsv('gene_view.csv', currentData.guides.map(guide => ({
-        ...guide,
-        comparison_id: ids.get(guide.condition),
-        query_locus: currentData.target_gene.PAO1_ID,
-        region_start: currentData.region.start,
-        region_end: currentData.region.end
-    })));
+function eventRange(event) {
+    const range = event['xaxis.range'] || event['xaxis2.range'];
+    return [
+        Number(range?.[0] ?? event['xaxis.range[0]'] ?? event['xaxis2.range[0]']),
+        Number(range?.[1] ?? event['xaxis.range[1]'] ?? event['xaxis2.range[1]'])
+    ];
+}
+
+function resetGeneView() {
+    if (originalRegion) loadGeneData({region_start: originalRegion.start, region_end: originalRegion.end});
 }
 
 async function loadGeneData(region = null) {
@@ -63,12 +71,14 @@ async function loadGeneData(region = null) {
         return showMessage('gene-error', 'Enter a valid flanking window in base pairs.');
     }
     if (!conditions.length) return showMessage('gene-error', 'Choose at least one comparison.');
+    if (!panning) hiddenTraces.clear();
     document.getElementById('gene-loading').hidden = false;
     try {
         const data = await postBrowserJson(window.GENE_DATA_URL, {gene, window: windowSize, conditions, ...region});
         if (requestId !== geneRequest) return;
         currentData = {...data, windowSize};
-        showGeneSummary(data, conditions, windowSize, Boolean(region));
+        if (!panning) originalRegion = data.region;
+        showGeneSummary(data, conditions);
         await createGenePlot(data.genes, data.guides, data.region);
         if (requestId !== geneRequest) return;
         createGuidesTable(data.guides);
@@ -85,7 +95,7 @@ async function loadGeneData(region = null) {
     }
 }
 
-function showGeneSummary(data, conditions, windowSize, keepRegion) {
+function showGeneSummary(data, conditions) {
     const locus = data.target_gene.PAO1_ID;
     const measured = new Set(data.guides.filter(guide => guide.PAO1_ID === locus).map(guide => guide.spacer));
     document.getElementById('gene-context').textContent =
@@ -93,15 +103,9 @@ function showGeneSummary(data, conditions, windowSize, keepRegion) {
         `${measured.size} measured full-match guides for ${locus} · ` +
         data.comparisons.map(row => row.label).join('; ');
     document.getElementById('gene-action-status').textContent = '';
-    document.getElementById('gene-download-data').disabled = !data.guides.length;
-    const mismatch = document.getElementById('gene-mismatch-link');
-    mismatch.href = `${window.MISMATCH_URL}?${new URLSearchParams({gene: locus, condition: conditions[0]})}`;
-    mismatch.hidden = false;
-    // The link keeps a panned or zoomed region so it reopens the same view.
-    setViewLink('gene-share', {
-        gene: locus, condition: conditions, window: windowSize,
-        start: keepRegion ? data.region.start : null, end: keepRegion ? data.region.end : null
-    });
+    const params = new URLSearchParams({gene: locus});
+    conditions.forEach(condition => params.append('condition', condition));
+    mismatchUrl = `${window.MISMATCH_URL}?${params}`;
     displayGeneInfo(data.target_gene, data.mh_consensus);
     document.getElementById('gene-plots').hidden = false;
     document.getElementById('gene-table-wrapper').hidden = false;
@@ -152,26 +156,45 @@ async function createGenePlot(genes, guides, region) {
     if (!genes.length) annotations.push(note('No genes in this region', 0.84, 'x2'));
     if (!guides.length) annotations.push(note('No guide data available for the selected comparisons', 0.28, 'x'));
     const axis = {color: '#a0a0a0', gridcolor: '#2a2a2a'};
-    await newBrowserPlot(plot, [...buildLfcTraces(guides), ...buildGeneMedianTraces(genes), ...geneLayer.traces], {
+    const bottom = 110 + 20 * currentData.comparisons.length;
+    const spots = buildLfcTraces(guides);
+    const medians = buildGeneMedianTraces(genes);
+    const traces = currentData.comparisons.flatMap(row => [spots.get(row.label), ...medians.get(row.label)]);
+    await newBrowserPlot(plot, [...traces, ...geneLayer.traces], {
         xaxis: {...axis, range: [region.start, region.end], title: 'Genomic position (bp)', anchor: 'y'},
         yaxis: {...axis, title: 'Adjusted log₂FC', zerolinecolor: '#666', zerolinewidth: 1.5, domain: [0, 0.62]},
         xaxis2: {...axis, range: [region.start, region.end], matches: 'x', showticklabels: false, anchor: 'y2'},
         yaxis2: {range: [0, 1], showticklabels: false, showgrid: false, zeroline: false, domain: [0.7, 1]},
-        legend: {x: 0.5, y: -0.2, xanchor: 'center', yanchor: 'top', orientation: 'h',
-            bgcolor: '#2a2a2a', bordercolor: '#404040', borderwidth: 0.8},
+        legend: {x: 0, y: -0.2, xanchor: 'left', yanchor: 'top', orientation: 'h', traceorder: 'normal',
+            entrywidth: 0.45, entrywidthmode: 'fraction', bgcolor: '#2a2a2a', bordercolor: '#404040',
+            borderwidth: 0.8},
         shapes: geneLayer.shapes,
         annotations,
-        margin: {t: 20, b: 120, l: 60, r: 20},
-        height: 620,
+        margin: {t: 20, b: bottom, l: 60, r: 20},
+        height: 500 + bottom,
         hovermode: 'closest',
         dragmode: 'pan'
-    }, {modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toImage']});
+    }, {
+        modeBarButtonsToRemove: ['select2d', 'lasso2d', 'toImage', 'autoScale2d', 'resetScale2d'],
+        modeBarButtonsToAdd: [{name: 'Reset view', icon: Plotly.Icons.home, click: resetGeneView}],
+        doubleClick: 'reset'
+    });
+    plot.on('plotly_doubleclick', resetGeneView);
     plot.on('plotly_relayout', event => {
-        const range = event['xaxis.range'] || event['xaxis2.range'];
-        const start = Number(range?.[0] ?? event['xaxis.range[0]'] ?? event['xaxis2.range[0]']);
-        const end = Number(range?.[1] ?? event['xaxis.range[1]'] ?? event['xaxis2.range[1]']);
+        const [start, end] = eventRange(event);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return;
+        const maxSpan = 3 * (originalRegion.end - originalRegion.start);
+        if (end - start > maxSpan) {
+            const clampedStart = Math.round((start + end - maxSpan) / 2);
+            Plotly.relayout(plot, {'xaxis.range': [clampedStart, clampedStart + maxSpan]});
+            return;
+        }
         const moved = start !== currentData.region.start || end !== currentData.region.end;
-        if (Number.isFinite(start) && Number.isFinite(end) && moved) scheduleGeneRangeLoad(start, end);
+        if (moved) scheduleGeneRangeLoad(start, end);
+    });
+    plot.on('plotly_restyle', () => {
+        hiddenTraces.clear();
+        plot.data.filter(trace => trace.visible === 'legendonly').forEach(trace => hiddenTraces.add(trace.name));
     });
     plot.on('plotly_clickannotation', event => selectGeneFromRegion(genes[event.index]));
     plot.on('plotly_click', event => {
@@ -187,27 +210,31 @@ async function createGenePlot(genes, guides, region) {
 
 function buildGeneMedianTraces(genes) {
     const geneById = new Map(genes.map(gene => [gene.PAO1_ID, gene]));
-    const shown = new Set();
-    return (currentData.gene_median_lfc || []).flatMap(entry => {
+    const style = condition => ({
+        mode: 'lines',
+        type: 'scatter',
+        name: `${condition} median`,
+        legendgroup: `median-${condition}`,
+        visible: hiddenTraces.has(`${condition} median`) ? 'legendonly' : true,
+        line: {color: comparisonColor(condition), width: 2, dash: 'dash'}
+    });
+    const traces = new Map(currentData.comparisons.map(row =>
+        [row.label, [{...style(row.label), x: [null], y: [null], hoverinfo: 'skip'}]]));
+    (currentData.gene_median_lfc || []).forEach(entry => {
         const gene = geneById.get(entry.PAO1_ID);
-        if (!gene || entry.median_lfc === null) return [];
-        const showlegend = !shown.has(entry.condition);
-        shown.add(entry.condition);
-        return [{
+        if (!gene || entry.median_lfc === null || !traces.has(entry.condition)) return;
+        traces.get(entry.condition).push({
+            ...style(entry.condition),
             x: [gene.start, gene.end],
             y: [entry.median_lfc, entry.median_lfc],
-            mode: 'lines',
-            type: 'scatter',
-            name: `${entry.condition} median`,
-            legendgroup: `median-${entry.condition}`,
-            showlegend,
-            line: {color: comparisonColor(entry.condition), width: 2, dash: 'dash'},
+            showlegend: false,
             hovertemplate: `<b>${escapeBrowserText(entry.condition)} median</b><br>` +
                 `Gene: ${geneLabelHtml(entry.gene_name, entry.PAO1_ID)}<br>` +
                 `Range: ${gene.start.toLocaleString()}–${gene.end.toLocaleString()}<br>` +
                 'Median adjusted log₂FC: %{y:.3f}<extra></extra>'
-        }];
+        });
     });
+    return traces;
 }
 
 function buildGeneContextLayer(genes) {
@@ -222,9 +249,9 @@ function buildGeneContextLayer(genes) {
     };
     const fontFamily = getComputedStyle(document.body).fontFamily;
     genes.forEach(gene => {
-        const y = 0.5;
+        const y = 0.3;
         const half = 0.15;
-        const fill = operonColor(gene.operon);
+        const fill = '#6b7280';
         const line = {color: '#ffffff', width: 1};
         const arrow = Math.min((gene.end - gene.start) * 0.1, 200);
         const [tip, base] = gene.strand === '+' ? [gene.end, gene.end - arrow] : [gene.start, gene.start + arrow];
@@ -234,7 +261,7 @@ function buildGeneContextLayer(genes) {
             xref: 'x2', yref: 'y2', fillcolor: fill, line, layer: 'below'});
         const label = geneLabelHtml(gene.gene_name, gene.PAO1_ID);
         annotations.push({
-            x: (gene.start + gene.end) / 2, y: y + 0.3, xref: 'x2', yref: 'y2',
+            x: (gene.start + gene.end) / 2, y: y + half, yanchor: 'bottom', yshift: 4, xref: 'x2', yref: 'y2',
             text: gene.is_target ? `<b>${label}</b>` : label,
             captureevents: true, showarrow: false, textangle: 90,
             font: {size: gene.is_target ? 15 : 10, color: '#e0e0e0', family: fontFamily}
@@ -256,17 +283,15 @@ function selectGeneFromRegion(gene) {
 }
 
 function buildLfcTraces(guides) {
-    const groups = new Map();
-    guides.forEach(guide => {
-        if (!groups.has(guide.condition)) groups.set(guide.condition, []);
-        groups.get(guide.condition).push(guide);
-    });
-    return Array.from(groups, ([condition, rows]) => ({
-        x: rows.map(guide => guide.guide_center),
-        y: rows.map(guide => guide['LFC.adj']),
+    const groups = new Map(currentData.comparisons.map(row => [row.label, []]));
+    guides.forEach(guide => groups.get(guide.condition)?.push(guide));
+    return new Map(Array.from(groups, ([condition, rows]) => [condition, {
+        x: rows.length ? rows.map(guide => guide.guide_center) : [null],
+        y: rows.length ? rows.map(guide => guide['LFC.adj']) : [null],
         mode: 'markers',
         type: 'scatter',
         name: condition,
+        visible: hiddenTraces.has(condition) ? 'legendonly' : true,
         marker: {size: 8, color: comparisonColor(condition), opacity: 0.5},
         customdata: rows,
         text: rows.map(guide => `Gene: ${geneLabelHtml(guide.gene_name, guide.PAO1_ID)}<br>` +
@@ -274,7 +299,7 @@ function buildLfcTraces(guides) {
             `Adjusted log₂FC: ${guide['LFC.adj'].toFixed(3)}<br>` +
             `Position: ${Math.round(guide.guide_center)}`),
         hovertemplate: '%{text}<extra></extra>'
-    }));
+    }]));
 }
 
 function guideRowHtml(guide) {
@@ -315,13 +340,6 @@ function createGuidesTable(guides) {
         <tbody>${guides.map(guideRowHtml).join('')}</tbody>
     </table>`;
     browserDataTable('#gene-guides-table', {order: [[4, 'asc']]});
-}
-
-function operonColor(operon) {
-    if (!operon) return '#666666';
-    let hash = 0;
-    for (const character of operon) hash = character.charCodeAt(0) + ((hash << 5) - hash);
-    return OPERON_COLORS[Math.abs(hash) % OPERON_COLORS.length];
 }
 
 function comparisonColor(label) {

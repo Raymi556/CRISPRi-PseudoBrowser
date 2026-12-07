@@ -38,7 +38,3 @@ class GeneViewTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn('whole number', response.json()['error'])
 
-    def test_link_region_is_passed_to_the_page(self):
-        response = self.client.get('/gene/?gene=PA1552.1&condition=test&start=900&end=1400')
-        self.assertEqual((response.context['region_start'], response.context['region_end']), (900, 1400))
-        self.assertTrue(response.context['auto_submit'])

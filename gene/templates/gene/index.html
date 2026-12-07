@@ -58,16 +58,14 @@
     <div class="card card--stacked" id="gene-info-card" hidden>
         <div class="card-header-row">
             <div class="card-header card-header--flush">Gene Information</div>
-            <button id="gene-download-plot" type="button" class="btn btn-secondary">Download plot</button>
+            <div class="btn-group">
+                <button id="gene-add-compare" type="button" class="btn btn-secondary">Add gene to heatmap</button>
+                <button id="gene-mismatch-link" type="button" class="btn btn-secondary">Mismatch guides</button>
+                <button id="gene-download-plot" type="button" class="btn btn-secondary">Download plot</button>
+            </div>
         </div>
         <div id="gene-info-content"></div>
         <p id="gene-context" class="form-hint"></p>
-        <div class="btn-group">
-            <button id="gene-add-compare" type="button" class="btn btn-secondary">Add to Custom heatmap</button>
-            <a id="gene-mismatch-link" class="btn btn-secondary" hidden>Mismatch guides</a>
-            <a id="gene-share" class="btn btn-secondary" hidden>Link to this view</a>
-            <button id="gene-download-data" type="button" class="btn btn-secondary">Download view CSV</button>
-        </div>
         <p id="gene-action-status" role="status"></p>
         <div id="gene-plots" class="plot-container" hidden>
             <div id="gene-plot"></div>
@@ -96,7 +94,6 @@
     window.GENE_MIN_WINDOW = {{ min_gene_length }};
     window.GENE_MAX_WINDOW = {{ max_gene_length }};
     window.GENE_AUTO_SUBMIT = {{ auto_submit|yesno:"true,false" }};
-    window.GENE_INITIAL_REGION = {% if region_start is not None and region_end is not None %}{region_start: {{ region_start }}, region_end: {{ region_end }}}{% else %}null{% endif %};
 </script>
 <script src="{% static 'js/gene_autocomplete.js' %}?v={{ browser_revision }}"></script>
 <script src="{% static 'js/custom_slider.js' %}?v={{ browser_revision }}"></script>

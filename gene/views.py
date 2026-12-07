@@ -23,20 +23,13 @@ def parse_window(value):
 
 
 def index(request):
-    """Links may carry gene, condition (repeatable), window and a panned start/end region."""
+    """Links may carry gene, condition (repeatable) and window."""
     warnings = []
     try:
         window = parse_window(request.GET.get('window', DEFAULT_WINDOW))
     except ValueError as exc:
         window = DEFAULT_WINDOW
         warnings.append(str(exc))
-    region_start = region_end = None
-    if 'start' in request.GET or 'end' in request.GET:
-        try:
-            region_start = whole_number(request.GET.get('start'), 'Region start and end must be whole numbers.')
-            region_end = whole_number(request.GET.get('end'), 'Region start and end must be whole numbers.')
-        except ValueError as exc:
-            warnings.append(str(exc))
     requested = request.GET.getlist('condition')
     try:
         comparisons = resolve_comparisons(requested) if requested else []
@@ -48,8 +41,6 @@ def index(request):
         'comparison_groups': comparison_groups(),
         'default_gene': request.GET.get('gene', 'dnaN'),
         'default_window': window,
-        'region_start': region_start,
-        'region_end': region_end,
         'selected_comparisons': selected,
         'link_error': ' '.join(warnings),
         'auto_submit': bool(requested) and not warnings,

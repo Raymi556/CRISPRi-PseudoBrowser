@@ -100,7 +100,7 @@ function exportLayout(source, white) {
         if (annotation.bgcolor && annotation.bgcolor !== 'rgba(0,0,0,0)') annotation.bgcolor = '#fff';
     });
     (layout.shapes || []).forEach(shape => {
-        if (shape.line && ['#fff', '#ffffff'].includes(shape.line.color)) shape.line.color = '#555';
+        if (shape.line && ['#fff', '#ffffff'].includes(shape.line.color)) shape.line.color = '#000';
     });
     return layout;
 }
