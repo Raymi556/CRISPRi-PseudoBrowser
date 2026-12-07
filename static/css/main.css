@@ -794,6 +794,25 @@ input[type="range"]::-moz-range-thumb {
     font-weight: var(--font-weight-semibold);
 }
 
+/* Guides */
+.guides-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 var(--space-lg);
+}
+
+.guides-form__side {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    margin-bottom: var(--space-lg);
+}
+
+.guides-form__submit {
+    margin-top: auto;
+    align-self: flex-end;
+}
+
 /* Condition */
 .condition-form {
     display: grid;
@@ -1109,6 +1128,7 @@ details > summary {
 
     .content-grid--two,
     .gene-layout,
+    .guides-form,
     .condition-form,
     .mismatch-form,
     .site-footer__grid {

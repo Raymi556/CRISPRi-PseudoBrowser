@@ -88,7 +88,7 @@ def comparison_groups():
         else:
             group = 'Other comparisons'
         groups[group].append({'id': comparison.comparison_id, 'label': comparison.display_label,
-                              'raw_label': comparison.display_label, 'batch': comparison.batch})
+                              'raw_label': comparison.display_label})
     return [(name, rows) for name, rows in groups.items() if rows]
 
 

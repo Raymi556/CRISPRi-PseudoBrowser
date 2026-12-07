@@ -65,3 +65,12 @@ class GuidesViewTests(TestCase):
         rows = self.client.get('/guides/api/data/?gene=PA2019&condition=B1_test').json()['records']
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]['comparison'], 'Test')
+
+    def test_several_comparisons_are_combined(self):
+        comparison = Comparison.objects.create(
+            batch='B1', comparison_id='B1_second', raw_condition='second', display_label='Second',
+            comparison_class='treatment', comparison_order=2)
+        GuideObservation.objects.create(guide=Guide.objects.get(spacer='ACGT'), comparison=comparison, lfc_adj=4)
+        payload = self.client.get('/guides/api/data/?gene=PA2019&condition=B1_test&condition=B1_second').json()
+        self.assertEqual({row['comparison'] for row in payload['records']}, {'Test', 'Second'})
+        self.assertEqual(payload['scope'], 'Test; Second')
