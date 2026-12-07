@@ -151,22 +151,22 @@ async function createGenePlot(genes, guides, region) {
     const geneLayer = buildGeneContextLayer(genes);
     const center = (region.start + region.end) / 2;
     const note = (text, y, xref) => ({x: center, y, xref, yref: 'paper', text, showarrow: false,
-        font: {size: 12, color: '#a0a0a0'}});
+        font: {size: 12, color: cssVar('--text-secondary')}});
     const annotations = [...geneLayer.annotations];
     if (!genes.length) annotations.push(note('No genes in this region', 0.84, 'x2'));
     if (!guides.length) annotations.push(note('No guide data available for the selected comparisons', 0.28, 'x'));
-    const axis = {color: '#a0a0a0', gridcolor: '#2a2a2a'};
+    const axis = {color: cssVar('--text-secondary'), gridcolor: cssVar('--border-color')};
     const bottom = 110 + 20 * currentData.comparisons.length;
     const spots = buildLfcTraces(guides);
     const medians = buildGeneMedianTraces(genes);
     const traces = currentData.comparisons.flatMap(row => [spots.get(row.label), ...medians.get(row.label)]);
     await newBrowserPlot(plot, [...traces, ...geneLayer.traces], {
         xaxis: {...axis, range: [region.start, region.end], title: 'Genomic position (bp)', anchor: 'y'},
-        yaxis: {...axis, title: 'Adjusted log₂FC', zerolinecolor: '#666', zerolinewidth: 1.5, domain: [0, 0.62]},
+        yaxis: {...axis, title: 'Adjusted log₂FC', zerolinecolor: cssVar('--text-secondary'), zerolinewidth: 1.5, domain: [0, 0.62]},
         xaxis2: {...axis, range: [region.start, region.end], matches: 'x', showticklabels: false, anchor: 'y2'},
         yaxis2: {range: [0, 1], showticklabels: false, showgrid: false, zeroline: false, domain: [0.7, 1]},
         legend: {x: 0, y: -0.2, xanchor: 'left', yanchor: 'top', orientation: 'h', traceorder: 'normal',
-            entrywidth: 0.45, entrywidthmode: 'fraction', bgcolor: '#2a2a2a', bordercolor: '#404040',
+            entrywidth: 0.45, entrywidthmode: 'fraction', bgcolor: cssVar('--input-bg'), bordercolor: cssVar('--border-color'),
             borderwidth: 0.8},
         shapes: geneLayer.shapes,
         annotations,
@@ -251,8 +251,8 @@ function buildGeneContextLayer(genes) {
     genes.forEach(gene => {
         const y = 0.3;
         const half = 0.15;
-        const fill = '#6b7280';
-        const line = {color: '#ffffff', width: 1};
+        const fill = 'rgba(156, 163, 175, 0.35)';
+        const line = {color: '#9ca3af', width: 1};
         const arrow = Math.min((gene.end - gene.start) * 0.1, 200);
         const [tip, base] = gene.strand === '+' ? [gene.end, gene.end - arrow] : [gene.start, gene.start + arrow];
         shapes.push({type: 'rect', x0: gene.start, x1: gene.end, y0: y - half, y1: y + half,
@@ -264,7 +264,7 @@ function buildGeneContextLayer(genes) {
             x: (gene.start + gene.end) / 2, y: y + half, yanchor: 'bottom', yshift: 4, xref: 'x2', yref: 'y2',
             text: gene.is_target ? `<b>${label}</b>` : label,
             captureevents: true, showarrow: false, textangle: 90,
-            font: {size: gene.is_target ? 15 : 10, color: '#e0e0e0', family: fontFamily}
+            font: {size: gene.is_target ? 15 : 10, color: cssVar('--text-primary'), family: fontFamily}
         });
         [gene.start, (gene.start + gene.end) / 2, gene.end].forEach(position => {
             geneTrace.x.push(position);
@@ -333,7 +333,7 @@ function createGuidesTable(guides) {
     const columns = ['Gene', 'PAO1 ID', 'Comparison', 'Guide spacer', 'Adjusted log₂FC', 'Position', 'Strand',
         'Mean abundance (T0)', 'This study', 'CRISPRi-Pasteur', 'MERF (CIAO)'];
     const search = columns.map((name, index) =>
-        `<td><input class="column-search" placeholder="${name}" data-column="${index}"></td>`).join('');
+        `<td><input class="column-search" placeholder="Search..." aria-label="Search ${name}" data-column="${index}"></td>`).join('');
     container.innerHTML = `<table id="gene-guides-table" class="table">
         <thead><tr>${columns.map(name => `<th>${name}</th>`).join('')}</tr></thead>
         <tfoot><tr>${search}</tr></tfoot>

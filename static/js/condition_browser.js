@@ -150,8 +150,8 @@ async function createVolcanoPlot(data) {
     ] : [];
     await newBrowserPlot(plot, traces, {
         title: {text: escapeBrowserText(data.condition), font: {size: 16}},
-        xaxis: {title: 'Median adjusted log₂FC', gridcolor: '#333'},
-        yaxis: {title: '−log₁₀(Stouffer p)', gridcolor: '#333'},
+        xaxis: {title: 'Median adjusted log₂FC', gridcolor: cssVar('--border-color')},
+        yaxis: {title: '−log₁₀(Stouffer p)', gridcolor: cssVar('--border-color')},
         shapes,
         annotations: volcanoAnnotations(points),
         margin: {l: 70, r: 35, t: 60, b: 110},

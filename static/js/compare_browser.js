@@ -229,7 +229,7 @@ function renderDatasetTable(rows) {
     const body = rows.map(row => `<tr>${headers.map(key => ['Accession', 'Name'].includes(key)
         ? termCell(row, key) : `<td>${escapeBrowserText(row[key])}</td>`).join('')}</tr>`).join('');
     const search = headers.map((key, index) => '<td><input class="column-search" ' +
-        `placeholder="${escapeBrowserText(key)}" data-column="${index}"></td>`).join('');
+        `placeholder="Search..." aria-label="Search ${escapeBrowserText(key)}" data-column="${index}"></td>`).join('');
     container.innerHTML = `<table id="compare-records-table" class="table">
         <thead><tr>${headers.map(key => `<th>${escapeBrowserText(key)}</th>`).join('')}</tr></thead>
         <tfoot><tr>${search}</tr></tfoot>

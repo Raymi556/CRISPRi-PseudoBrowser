@@ -279,8 +279,8 @@ async function renderMismatchPanel(data, index, single) {
     }
     const {shapes, labels} = descriptorShapes(data.summary);
     await newBrowserPlot(plot, traces, {
-        xaxis: {title: 'Predicted relative guide efficacy', range: [0.025, 1.035], gridcolor: '#333'},
-        yaxis: {title: 'Adjusted log₂FC', gridcolor: '#333'},
+        xaxis: {title: 'Predicted relative guide efficacy', range: [0.025, 1.035], gridcolor: cssVar('--border-color')},
+        yaxis: {title: 'Adjusted log₂FC', gridcolor: cssVar('--border-color')},
         shapes,
         annotations: [{
             xref: 'paper', yref: 'paper', x: 0.02, y: 0.04, xanchor: 'left', yanchor: 'bottom',

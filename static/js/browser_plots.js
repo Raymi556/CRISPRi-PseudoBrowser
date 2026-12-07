@@ -1,6 +1,10 @@
 /* Shared Plotly setup and SVG/PDF/PNG exports. Exports draw temporary plots, so the live view is unchanged. */
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
-const PLOT_THEME = {paper_bgcolor: '#1a1a1a', plot_bgcolor: '#1a1a1a', font: {color: '#e0e0e0'}};
+const cssVar = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const PLOT_THEME = {
+    paper_bgcolor: cssVar('--bg-secondary'), plot_bgcolor: cssVar('--bg-secondary'),
+    font: {color: cssVar('--text-primary')}
+};
 const PLOT_CONFIG = {responsive: true, displaylogo: false, modeBarButtonsToRemove: ['toImage']};
 const PAPER_WIDTH_MM = 180;
 let pdfLibraries = null;
@@ -100,7 +104,7 @@ function exportLayout(source, white) {
         if (annotation.bgcolor && annotation.bgcolor !== 'rgba(0,0,0,0)') annotation.bgcolor = '#fff';
     });
     (layout.shapes || []).forEach(shape => {
-        if (shape.line && ['#fff', '#ffffff'].includes(shape.line.color)) shape.line.color = '#000';
+        if (shape.line && ['#fff', '#ffffff'].includes(shape.line.color)) shape.line.color = '#555';
     });
     return layout;
 }
@@ -142,7 +146,7 @@ function appendExportText(svg, lines, x, y, size, white) {
     lines.forEach((value, row) => {
         const text = svgElement('text', {
             x, y: y + row * (size + 4), 'font-family': 'Arial, sans-serif', 'font-size': size,
-            fill: white ? '#111' : '#e0e0e0'
+            fill: white ? '#111' : PLOT_THEME.font.color
         });
         text.textContent = value;
         svg.appendChild(text);
@@ -330,7 +334,7 @@ async function exportPlotImages(plots, filename, format, white, options = {}) {
         (plot.layout.height || plot.clientHeight || 620) * panelWidth / (plot.clientWidth || panelWidth))));
     const width = columns * panelWidth;
     const svg = svgElement('svg', {xmlns: SVG_NAMESPACE});
-    svg.appendChild(svgElement('rect', {width: '100%', height: '100%', fill: white ? '#fff' : '#1a1a1a'}));
+    svg.appendChild(svgElement('rect', {width: '100%', height: '100%', fill: white ? '#fff' : PLOT_THEME.paper_bgcolor}));
     for (const [index, source] of plots.entries()) {
         const panel = await exportPanel(source, white, options, columns, panelWidth, panelHeight);
         panel.setAttribute('x', (index % columns) * panelWidth);
