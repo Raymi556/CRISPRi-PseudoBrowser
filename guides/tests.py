@@ -33,7 +33,7 @@ class GuidesViewTests(TestCase):
         page = self.client.get("/guides/")
         self.assertEqual(page.status_code, 200)
 
-        response = self.client.get("/guides/api/data/?gene=mexX")
+        response = self.client.get("/guides/api/data/?gene=mexX&condition=B1_test")
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertGreater(len(payload["records"]), 0)
@@ -49,17 +49,9 @@ class GuidesViewTests(TestCase):
         response = self.client.get("/guides/api/data/?gene=__missing_gene__")
         self.assertEqual(response.status_code, 400)
 
-    def test_unfiltered_rows_keep_each_comparison_separate(self):
-        comparison = Comparison.objects.create(
-            batch='B1', comparison_id='B1_second', raw_condition='second',
-            display_label='B1: TOB_0.4_T1 vs MH_control_T1',
-            comparison_class='treatment', comparison_order=2)
-        GuideObservation.objects.create(guide=Guide.objects.get(spacer='ACGT'),
-                                        comparison=comparison, lfc_adj=4)
-        rows = self.client.get('/guides/api/data/?gene=PA2019').json()['records']
-        self.assertEqual(len(rows), 2)
-        self.assertEqual({row['comparison']: row['lfc_adj'] for row in rows},
-                         {'Test': -2, comparison.display_label: 4})
+    def test_guides_endpoint_requires_a_comparison(self):
+        response = self.client.get('/guides/api/data/?gene=PA2019')
+        self.assertEqual(response.status_code, 400)
 
     def test_comparison_filter_returns_its_exact_label(self):
         rows = self.client.get('/guides/api/data/?gene=PA2019&condition=B1_test').json()['records']

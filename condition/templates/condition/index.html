@@ -20,12 +20,16 @@
         </div>
         <div class="form-group">
             <label for="condition-highlight" class="form-label">Genes to highlight</label>
-            <input id="condition-highlight" class="form-control" value="{{ default_highlight }}"
+            <input id="condition-highlight" class="form-control" 
                    placeholder="Gene symbols or PAO1 IDs, comma-separated" autocomplete="off">
         </div>
         <div class="form-group">
             <label for="condition-label-count" class="form-label">Top hit labels</label>
-            <input id="condition-label-count" type="number" class="form-control" value="20" min="0" step="1">
+            <div class="slider-row">
+                <input type="range" id="condition-label-slider" min="1" max="100" step="1" value="20"
+                       aria-label="Top hit labels">
+                <input id="condition-label-count" type="number" class="form-control" value="20" min="1" max="100" step="1">
+            </div>
         </div>
         <div class="form-group form-group--button btn-group">
             <button type="submit" class="btn btn-primary">Generate Plot</button>
@@ -34,10 +38,6 @@
     </form>
     <p id="condition-criteria" class="form-hint" hidden></p>
     <p id="condition-warning" class="form-hint" role="status"></p>
-    <div class="btn-group">
-        <button id="condition-download-data" class="btn btn-secondary" type="button" hidden>Download view CSV</button>
-        <a id="condition-share" class="btn btn-secondary" hidden>Link to this view</a>
-    </div>
     <div id="condition-error" class="message message-error" role="alert"{% if not link_error %} hidden{% endif %}>{{ link_error }}</div>
     {% include 'loading.html' with loading_id='condition-loading' %}
     <div id="condition-plots" class="plot-container" hidden>
@@ -66,5 +66,6 @@
     window.CONDITION_LINK_ERROR = {{ link_error|yesno:"true,false" }};
 </script>
 <script src="{% static 'js/gene_autocomplete.js' %}?v={{ browser_revision }}"></script>
+<script src="{% static 'js/custom_slider.js' %}?v={{ browser_revision }}"></script>
 <script src="{% static 'js/condition_browser.js' %}?v={{ browser_revision }}"></script>
 {% endblock %}

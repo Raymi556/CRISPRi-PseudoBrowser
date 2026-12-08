@@ -1,4 +1,4 @@
-"""Custom heatmap: a per-session gene list, pathway term search and the clustered heatmap."""
+"""Custom heatmap: a per-session gene list, pathway term records and the clustered heatmap."""
 from django.db.models import Count
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
@@ -17,7 +17,7 @@ def index(request):
     return render(request, 'compare/index.html', {
         'comparison_groups': comparison_groups(),
         'datasets': [{'key': key, 'label': label} for key, label in pathways.DATASETS.items()],
-        'default_dataset': 'kegg',
+        'default_dataset': 'go',
         'max_genes': MAX_GENES,
     })
 
@@ -53,7 +53,7 @@ def add_genes(request, values, source=None):
 @require_http_methods(['POST'])
 @json_api
 def update_genes(request):
-    """Apply the editable list atomically; a typo cannot silently remove genes."""
+    """Replace the list atomically, as when a gene is removed; an unknown entry changes nothing."""
     values = string_list(read_json(request, GENE_MESSAGE).get('genes'), GENE_MESSAGE, limit=MAX_GENES)
     previous, resolved = selected_genes(request), {}
     for value in values:
@@ -87,12 +87,6 @@ def get_heatmap(request):
     requested = read_json(request, 'Choose comparisons from the list.').get('conditions', [])
     comparisons = resolve_comparisons(requested) if requested != [] else None
     return prepare_compare_heatmap_data(list(selected_genes(request).values()), comparisons)
-
-
-@require_http_methods(['GET'])
-@json_api
-def get_terms(request):
-    return {'terms': pathways.search_terms(request.GET.get('dataset'), request.GET.get('q', ''))}
 
 
 @require_http_methods(['GET'])

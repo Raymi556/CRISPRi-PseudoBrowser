@@ -35,11 +35,11 @@
                     &copy; 2026 by Laboratory of Molecular Microbiology and Bacterial Genetics,
                     <a href="https://ibb.edu.pl/en/">IBB PAS</a>
                 </p>
-                <p class="site-footer__line text-muted">Browser revision {{ browser_revision }}</p>
                 <p class="site-footer__line text-muted">
                     Developed by <a href="https://github.com/Raymi556">Raymi E. Goitia-Camacho</a>
                 </p>
                 <p class="site-footer__line text-muted">Content on this site is licensed under a <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank">Creative Commons Attribution 4.0 International license</a></p>
+                <p class="site-footer__line text-muted">Browser version {{ browser_revision }}</p>
             </div>
             <div class="site-footer__column--right">
                 <p class="site-footer__line site-footer__title">Contact</p>
@@ -60,7 +60,7 @@
 
     <script>
         window.BROWSER_REVISION = "{{ browser_revision }}";
-        window.BROWSER_DATASET_VERSION = "PAO1 CRISPRi-seq, browser revision {{ browser_revision }}";
+        window.BROWSER_DATASET_VERSION = "PAO1 CRISPRi-seq, browser version {{ browser_revision }}";
         window.CSRF_TOKEN = "{{ csrf_token }}";
         window.GENE_LIST_URL = "{% url 'gene:gene_list' %}";
         window.COMPARE_ADD_URL = "{% url 'compare:add_starred_genes' %}";

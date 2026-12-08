@@ -103,20 +103,19 @@ class PathwayApiTests(TestCase):
     def post(self, url, payload):
         return self.client.post(url, data=json.dumps(payload), content_type='application/json')
 
-    def test_term_search_and_members(self):
-        terms = self.client.get('/compare/api/terms/?dataset=kegg&q=replication').json()['terms']
-        self.assertEqual(terms[0]['accession'], 'pae03030')
+    def test_term_records_and_members(self):
         genes = self.post('/compare/api/term-genes/', {'dataset': 'kegg', 'accession': 'pae03030',
                                                        'name': 'DNA replication'}).json()['genes']
         self.assertEqual((genes[0]['PAO1_ID'], genes[0]['gene_name']), ('PA0001', 'dnaA'))
         records = self.client.get('/compare/api/dataset-records/?dataset=kegg').json()['records']
-        self.assertEqual(records[0]['PAO1 ID'], 'PA0001')
+        self.assertEqual(set(records[0]), {'Accession', 'Name', 'Product Description', 'Category'})
+        self.assertEqual(records[0]['Accession'], 'pae03030')
 
     def test_malformed_or_unknown_input_is_a_400(self):
         for response in (
             self.post('/compare/api/term-genes/', []),
             self.post('/compare/api/term-genes/', {'dataset': 5, 'accession': 'x', 'name': 'y'}),
-            self.client.get('/compare/api/terms/?dataset=unknown'),
+            self.client.get('/compare/api/dataset-records/?dataset=unknown'),
             self.client.get('/compare/api/dataset-records/'),
         ):
             self.assertEqual(response.status_code, 400)

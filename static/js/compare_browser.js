@@ -1,15 +1,19 @@
-/* Custom heatmap: editable gene list, genes added from annotation terms, and the clustered heatmap. */
+/* Custom heatmap: gene list with autocomplete, genes added from annotation terms, and the clustered heatmap. */
 let selectedGenes = [];
 let compareData = null;
 let compareRequest = 0;
 let selectedTerm = null;
 let termRequest = 0;
-let termSearchTimer = null;
 let recordsRequest = 0;
+let geneAutocomplete = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    const records = document.getElementById('compare-records');
-    document.getElementById('compare-update-genes').addEventListener('click', applyGeneList);
+    geneAutocomplete = new GeneAutocomplete(document.getElementById('compare-gene-input'), {showName: true});
+    document.getElementById('compare-gene-form').addEventListener('submit', addGene);
+    document.getElementById('compare-gene-list').addEventListener('click', event => {
+        const locus = event.target.closest('button')?.dataset.value;
+        if (locus) removeGene(locus);
+    });
     document.getElementById('compare-generate').addEventListener('click', generateHeatmap);
     document.getElementById('compare-significance').addEventListener('change', () => {
         if (compareData) renderHeatmap(compareData).catch(error => showMessage('compare-error', error));
@@ -23,40 +27,35 @@ document.addEventListener('DOMContentLoaded', () => {
             showMessage('compare-error', error);
         }
     });
-    document.getElementById('compare-download-data').addEventListener('click', downloadCompareView);
     document.getElementById('compare-term-form').addEventListener('submit', addTermGenes);
     document.getElementById('compare-select-all').addEventListener('change', event => {
         document.querySelectorAll('.compare-term-gene').forEach(input => { input.checked = event.target.checked; });
         updateSelectionCount();
     });
     document.getElementById('compare-dataset').addEventListener('change', () => {
-        resetTermSearch();
-        if (records.open) loadDatasetRecords();
+        resetTerm();
+        loadDatasetRecords();
     });
-    document.getElementById('compare-term-search').addEventListener('input', searchTerms);
-    // The full annotation table is large, so it loads only when its panel is opened.
-    records.addEventListener('toggle', () => {
-        if (records.open && !records.dataset.loaded) loadDatasetRecords();
+    document.getElementById('compare-records-container').addEventListener('click', event => {
+        const link = event.target.closest('.compare-record-term');
+        if (!link) return;
+        event.preventDefault();
+        loadTermGenes(link.dataset.accession, link.dataset.name);
     });
-    document.addEventListener('click', event => {
-        const dropdown = document.getElementById('compare-term-dropdown');
-        if (!dropdown.contains(event.target) && event.target.id !== 'compare-term-search') dropdown.hidden = true;
-    });
+    loadDatasetRecords();
     fetchSelectedGenes().catch(error => showMessage('compare-error', error));
 });
 
 /* Selected genes */
 
-function editedGenes() {
-    // Rows written as "symbol (PA0001)" are sent by locus so ambiguous symbols are not re-resolved.
-    return parseGeneList(document.getElementById('compare-gene-input').value)
-        .map(value => value.match(/\((PA[0-9]+(?:\.[0-9]+)?)\)\s*$/i)?.[1] || value);
-}
-
 function renderSelectedGenes() {
-    document.getElementById('compare-gene-input').value = selectedGenes.map(gene =>
-        gene.gene_name && gene.gene_name !== gene.PAO1_ID ? `${gene.gene_name} (${gene.PAO1_ID})` : gene.PAO1_ID
-    ).join('\n');
+    const list = document.getElementById('compare-gene-list');
+    list.innerHTML = selectedGenes.length ? selectedGenes.map(gene => `<span class="chip"
+            title="${escapeBrowserText(gene.PAO1_ID)}">
+        ${geneLabelHtml(gene.gene_name, gene.PAO1_ID)}
+        <button type="button" aria-label="Remove ${escapeBrowserText(gene.gene_name || gene.PAO1_ID)}"
+                data-value="${escapeBrowserText(gene.PAO1_ID)}">×</button>
+    </span>`).join('') : '<span class="form-hint">No genes selected. Add genes above or from an annotation term.</span>';
     document.getElementById('compare-gene-count').textContent = `${selectedGenes.length} selected genes`;
 }
 
@@ -71,13 +70,31 @@ function resetHeatmap() {
     document.getElementById('compare-heatmap-card').hidden = true;
 }
 
-async function applyGeneList() {
+async function addGene(event) {
+    event.preventDefault();
     hideMessage('compare-error', 'compare-message');
+    const input = document.getElementById('compare-gene-input');
+    const gene = geneAutocomplete.resolve(input.value.trim());
+    if (!gene) return showMessage('compare-error', 'Enter a gene symbol or PAO1 locus ID.');
     try {
-        await postBrowserJson(window.COMPARE_UPDATE_URL, {genes: editedGenes()});
+        const data = await postBrowserJson(window.COMPARE_ADD_URL, {genes: [gene]});
+        if (data.warnings.length) return showMessage('compare-error', data.warnings.join(' '));
+        input.value = '';
+        if (!data.added) showMessage('compare-message', 'This gene is already in the list.');
         await fetchSelectedGenes();
         resetHeatmap();
-        showMessage('compare-message', 'Gene list updated.');
+    } catch (error) {
+        showMessage('compare-error', error);
+    }
+}
+
+async function removeGene(locus) {
+    hideMessage('compare-error', 'compare-message');
+    try {
+        const genes = selectedGenes.map(gene => gene.PAO1_ID).filter(id => id !== locus);
+        await postBrowserJson(window.COMPARE_UPDATE_URL, {genes});
+        await fetchSelectedGenes();
+        resetHeatmap();
     } catch (error) {
         showMessage('compare-error', error);
     }
@@ -100,7 +117,7 @@ function updateSelectionCount() {
         boxes.length ? `${checked} selected of ${boxes.length} linked genes` : '';
 }
 
-function renderTermGenes(genes, placeholder = 'Select a term to list genes.') {
+function renderTermGenes(genes, placeholder = 'Press an accession in the table to list its genes.') {
     const container = document.getElementById('compare-term-genes');
     container.innerHTML = genes.length ? genes.map(gene => `
         <label class="list-box__item">
@@ -123,7 +140,7 @@ async function loadTermGenes(accession, name) {
     selectedTerm = null;
     renderTermGenes([]);
     hideMessage('compare-term-error', 'compare-term-message');
-    document.getElementById('compare-term-search').value = [accession, name].filter(Boolean).join(' - ');
+    document.getElementById('compare-term-selected').textContent = `${accession} - ${name}`;
     try {
         const payload = {dataset: selectedDataset(), accession, name};
         const data = await postBrowserJson(window.COMPARE_TERM_GENES_URL, payload);
@@ -135,44 +152,10 @@ async function loadTermGenes(accession, name) {
     }
 }
 
-function showTermDropdown(terms) {
-    const dropdown = document.getElementById('compare-term-dropdown');
-    dropdown.innerHTML = terms.map(term => `
-        <div class="autocomplete-item" data-accession="${escapeBrowserText(term.accession)}"
-             data-name="${escapeBrowserText(term.name)}">
-            <span>${escapeBrowserText(term.accession)}</span>
-            <span class="autocomplete-type">${escapeBrowserText(term.name)}</span>
-        </div>`).join('');
-    dropdown.querySelectorAll('.autocomplete-item').forEach(item => item.addEventListener('click', () => {
-        dropdown.hidden = true;
-        loadTermGenes(item.dataset.accession, item.dataset.name);
-    }));
-    dropdown.hidden = !terms.length;
-}
-
-function searchTerms() {
-    clearTimeout(termSearchTimer);
-    const requestId = ++termRequest;
-    const query = document.getElementById('compare-term-search').value.trim();
-    selectedTerm = null;
-    showTermDropdown([]);
-    renderTermGenes([]);
-    termSearchTimer = setTimeout(async () => {
-        try {
-            const data = await getBrowserJson(window.COMPARE_TERMS_URL, {dataset: selectedDataset(), q: query});
-            if (requestId === termRequest) showTermDropdown(data.terms);
-        } catch (error) {
-            showMessage('compare-term-error', error);
-        }
-    }, 220);
-}
-
-function resetTermSearch() {
+function resetTerm() {
     ++termRequest;
-    clearTimeout(termSearchTimer);
     selectedTerm = null;
-    document.getElementById('compare-term-search').value = '';
-    showTermDropdown([]);
+    document.getElementById('compare-term-selected').textContent = '';
     renderTermGenes([]);
     hideMessage('compare-term-error', 'compare-term-message');
 }
@@ -180,14 +163,12 @@ function resetTermSearch() {
 async function addTermGenes(event) {
     event.preventDefault();
     hideMessage('compare-term-error', 'compare-term-message');
-    if (!selectedTerm) return showMessage('compare-term-error', 'Select a term first.');
+    if (!selectedTerm) return showMessage('compare-term-error', 'Press an accession in the table first.');
     const genes = Array.from(document.querySelectorAll('.compare-term-gene:checked'), box => box.value);
     if (!genes.length) return showMessage('compare-term-error', 'Select one or more genes to add.');
     const submit = event.submitter;
     submit.disabled = true;
     try {
-        // Apply pending edits first so the term members are added to the list shown above.
-        await postBrowserJson(window.COMPARE_UPDATE_URL, {genes: editedGenes()});
         const data = await postBrowserJson(window.COMPARE_SYNC_URL, {...selectedTerm, selected_gene_ids: genes});
         showMessage('compare-term-message', `Added ${data.added}; ${data.total_starred} selected genes. ` +
             data.warnings.join(' '));
@@ -202,16 +183,11 @@ async function addTermGenes(event) {
 
 async function loadDatasetRecords() {
     const requestId = ++recordsRequest;
-    const records = document.getElementById('compare-records');
-    const select = document.getElementById('compare-dataset');
-    document.getElementById('compare-records-title').textContent = select.selectedOptions[0].text;
     try {
         const data = await getBrowserJson(window.COMPARE_RECORDS_URL, {dataset: selectedDataset()});
-        if (requestId !== recordsRequest) return;
-        renderDatasetTable(data.records);
-        records.dataset.loaded = 'true';
+        if (requestId === recordsRequest) renderDatasetTable(data.records);
     } catch (error) {
-        showMessage('compare-term-error', error);
+        if (requestId === recordsRequest) showMessage('compare-term-error', error);
     }
 }
 
@@ -223,44 +199,20 @@ function renderDatasetTable(rows) {
         return;
     }
     const headers = Object.keys(rows[0]);
-    const termCell = (row, key) => `<td><a href="#" class="compare-record-term"
-        data-accession="${escapeBrowserText(row.Accession)}" data-name="${escapeBrowserText(row.Name)}">
-        ${escapeBrowserText(row[key])}</a></td>`;
-    const body = rows.map(row => `<tr>${headers.map(key => ['Accession', 'Name'].includes(key)
-        ? termCell(row, key) : `<td>${escapeBrowserText(row[key])}</td>`).join('')}</tr>`).join('');
-    const search = headers.map((key, index) => '<td><input class="column-search" ' +
-        `placeholder="Search..." aria-label="Search ${escapeBrowserText(key)}" data-column="${index}"></td>`).join('');
+    const cell = (row, key) => key === 'Accession'
+        ? `<td><a href="#" class="compare-record-term" data-accession="${escapeBrowserText(row.Accession)}"
+               data-name="${escapeBrowserText(row.Name)}">${escapeBrowserText(row.Accession)}</a></td>`
+        : `<td>${escapeBrowserText(row[key])}</td>`;
     container.innerHTML = `<table id="compare-records-table" class="table">
         <thead><tr>${headers.map(key => `<th>${escapeBrowserText(key)}</th>`).join('')}</tr></thead>
-        <tfoot><tr>${search}</tr></tfoot>
-        <tbody>${body}</tbody>
+        <tbody>${rows.map(row => `<tr>${headers.map(key => cell(row, key)).join('')}</tr>`).join('')}</tbody>
     </table>`;
-    container.querySelectorAll('.compare-record-term').forEach(link => link.addEventListener('click', event => {
-        event.preventDefault();
-        loadTermGenes(link.dataset.accession, link.dataset.name);
-    }));
     browserDataTable('#compare-records-table', {order: [[0, 'asc']], language: {
-        search: 'Search records:', info: 'Total entries: _TOTAL_', paginate: {previous: '← Previous', next: 'Next →'}
+        search: 'Search:', info: 'Total entries: _TOTAL_', paginate: {previous: '← Previous', next: 'Next →'}
     }});
 }
 
 /* Heatmap */
-
-function downloadCompareView() {
-    if (!compareData) return;
-    const data = compareData;
-    downloadViewCsv('compare_view.csv', data.pao1_ids.flatMap((pao1_id, i) =>
-        data.comparison_ids.map((comparison_id, j) => ({
-            pao1_id,
-            gene_name: data.gene_names[i],
-            comparison_id,
-            comparison: data.conditions[j],
-            med_lfc: data.median_lfc[i][j],
-            p_stouffer: data.p_stouffer[i][j],
-            significant: data.significant[i][j],
-            measured: data.median_lfc[i][j] !== null
-        }))));
-}
 
 function heatmapHover(data) {
     const geneLabels = data.pao1_ids.map((locus, index) => geneLabelWithLocus(data.gene_names[index], locus));
@@ -274,6 +226,7 @@ function heatmapHover(data) {
 }
 
 async function renderHeatmap(data) {
+    const showSignificance = document.getElementById('compare-significance').checked;
     const geneCount = data.pao1_ids.length;
     const conditionCount = data.conditions.length;
     const genePositions = data.pao1_ids.map((_, index) => index);
@@ -291,8 +244,14 @@ async function renderHeatmap(data) {
         zmax: maxAbsLfc,
         zmid: 0,
         hoverongaps: false,
-        text: heatmapHover(data),
-        hovertemplate: '%{text}<extra></extra>',
+        customdata: heatmapHover(data),
+        hovertemplate: '%{customdata}<extra></extra>',
+        // Measured cells can show their Stouffer p, the value behind the study's significance calls.
+        text: data.conditions.map((_, column) => data.pao1_ids.map((_, gene) =>
+            showSignificance && data.p_stouffer[gene][column] !== null
+                ? data.p_stouffer[gene][column].toExponential(1) : '')),
+        texttemplate: '%{text}',
+        textfont: {size: 11},
         colorbar: {title: 'Median adjusted log₂FC', orientation: 'h', thickness: 14, len: 0.82,
             x: 0.5, xanchor: 'center', y: -0.22, yanchor: 'top'}
     };
@@ -301,29 +260,21 @@ async function renderHeatmap(data) {
         ...heatmap,
         z: values.map(row => row.map(value => value === null ? 1 : null)),
         zmin: 0, zmax: 1, colorscale: [[0, '#686868'], [1, '#686868']], showscale: false,
-        hovertemplate: '%{text}<br>No measurement<extra></extra>'
+        texttemplate: '',
+        hovertemplate: '%{customdata}<br>No measurement<extra></extra>'
     };
     // The server sends the dendrogram as one line trace (segments separated by null), already in plot orientation.
     const dendrogram = {
         type: 'scatter', mode: 'lines', x: data.dendrogram.x, y: data.dendrogram.y,
         line: {color: '#a0a0a0', width: 1.2}, hoverinfo: 'skip', showlegend: false, xaxis: 'x2', yaxis: 'y2'
     };
-    const marked = {x: [], y: [], type: 'scatter', mode: 'markers', name: 'Significant', hoverinfo: 'skip',
-        showlegend: false, marker: {size: 8, color: '#fff', line: {color: '#111', width: 1.3}}};
-    if (document.getElementById('compare-significance').checked) {
-        data.significant.forEach((row, gene) => row.forEach((significant, condition) => {
-            if (!significant) return;
-            marked.x.push(gene);
-            marked.y.push(condition);
-        }));
-    }
     document.getElementById('compare-coverage').textContent =
         `Grey: no measurement; white: measured zero. ${data.n_missing} missing cells. ` +
         `${data.n_complete}/${geneCount} genes have data for every selected comparison. ` +
         'Only complete profiles are clustered; incomplete profiles are shown separately.';
     document.getElementById('compare-heatmap-card').hidden = false;
     const geneRange = [-0.5, geneCount - 0.5];
-    await newBrowserPlot(document.getElementById('compare-heatmap'), [dendrogram, heatmap, missing, marked], {
+    await newBrowserPlot(document.getElementById('compare-heatmap'), [dendrogram, heatmap, missing], {
         margin: {l: 90, r: 10, t: 130, b: 80},
         title: {text: 'Selected genes × selected comparisons'},
         xaxis: {range: geneRange, anchor: 'y', tickmode: 'array', tickvals: genePositions, ticktext: geneLabels,
@@ -346,8 +297,6 @@ async function generateHeatmap() {
     hideMessage('compare-error', 'compare-message', 'compare-heatmap-card');
     document.getElementById('compare-loading').hidden = false;
     try {
-        await postBrowserJson(window.COMPARE_UPDATE_URL, {genes: editedGenes()});
-        await fetchSelectedGenes();
         const data = await postBrowserJson(window.COMPARE_HEATMAP_URL, {
             conditions: selectedComparisons('compare-comparisons')
         });

@@ -1,4 +1,4 @@
-/* Helpers shared by every page: escaping, gene labels, requests, messages, links and CSV views. */
+/* Helpers shared by every page: escaping, gene labels, requests, messages and downloads. */
 const LOCUS_PATTERN = /^PA[0-9]+(?:\.[0-9]+)?$/i;
 
 function escapeBrowserText(value) {
@@ -22,8 +22,44 @@ function parseGeneList(value) {
 }
 
 function selectedComparisons(id) {
-    return Array.from(document.getElementById(id).selectedOptions, option => option.value).filter(Boolean);
+    return Array.from(document.querySelectorAll(`#${id} .comparison-dialog input:checked`), input => input.value);
 }
+
+function renderComparisonChips(picker) {
+    const chips = picker.querySelector('.comparison-picker__chips');
+    const checked = Array.from(picker.querySelectorAll('.comparison-dialog input:checked'));
+    chips.innerHTML = checked.length ? checked.map(input => `<span class="chip">
+        ${escapeBrowserText(input.dataset.label)}
+        <button type="button" aria-label="Remove ${escapeBrowserText(input.dataset.label)}"
+                data-value="${escapeBrowserText(input.value)}">×</button>
+    </span>`).join('') : `<span class="form-hint">${escapeBrowserText(chips.dataset.empty)}</span>`;
+}
+
+function initComparisonPicker(picker) {
+    const dialog = picker.querySelector('.comparison-dialog');
+    const inputs = Array.from(dialog.querySelectorAll('input[type="checkbox"]'));
+    picker.querySelector('.comparison-picker__add').addEventListener('click', () => dialog.showModal());
+    picker.querySelector('.comparison-dialog__done').addEventListener('click', () => dialog.close());
+    picker.querySelector('.comparison-dialog__clear').addEventListener('click', () => {
+        inputs.filter(input => input.checked).forEach(input => {
+            input.checked = false;
+            input.dispatchEvent(new Event('change', {bubbles: true}));
+        });
+    });
+    dialog.addEventListener('change', () => renderComparisonChips(picker));
+    picker.querySelector('.comparison-picker__chips').addEventListener('click', event => {
+        const value = event.target.closest('button')?.dataset.value;
+        const input = inputs.find(item => item.value === value);
+        if (!input) return;
+        input.checked = false;
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    renderComparisonChips(picker);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.comparison-picker').forEach(initComparisonPicker);
+});
 
 async function browserJson(response) {
     const data = await response.json().catch(() => null);
@@ -55,18 +91,6 @@ function hideMessage(...ids) {
     ids.forEach(id => { document.getElementById(id).hidden = true; });
 }
 
-function setViewLink(id, params) {
-    const link = document.getElementById(id);
-    const url = new URL(window.location.pathname, window.location.origin);
-    Object.entries(params).forEach(([key, values]) => {
-        (Array.isArray(values) ? values : [values]).forEach(value => {
-            if (value !== undefined && value !== null && value !== '') url.searchParams.append(key, value);
-        });
-    });
-    link.href = url.href;
-    link.hidden = false;
-}
-
 function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -74,17 +98,6 @@ function downloadBlob(blob, filename) {
     link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function downloadViewCsv(filename, rows) {
-    if (!rows.length) return;
-    const keys = Array.from(new Set(rows.flatMap(row => Object.keys(row))));
-    const csvCell = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-    const csv = [
-        [...keys, 'dataset_version'].map(csvCell).join(','),
-        ...rows.map(row => [...keys.map(key => row[key]), window.BROWSER_DATASET_VERSION].map(csvCell).join(','))
-    ].join('\r\n');
-    downloadBlob(new Blob([csv], {type: 'text/csv;charset=utf-8'}), filename);
 }
 
 async function addGenesToCompare(genes, statusId) {

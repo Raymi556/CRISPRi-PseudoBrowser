@@ -1,0 +1,24 @@
+<div id="{{ picker_id }}" class="comparison-picker">
+    <div class="chip-list comparison-picker__chips" data-empty="{{ empty_text }}" aria-live="polite"></div>
+    <button type="button" class="btn btn-secondary btn--tight comparison-picker__add">Select comparisons</button>
+    <dialog class="card comparison-dialog" aria-labelledby="{{ picker_id }}-title">
+        <h3 id="{{ picker_id }}-title" class="card-header">Select comparisons</h3>
+        <div class="comparison-dialog__columns">
+            {% for group, choices in comparison_groups %}
+            <fieldset class="comparison-dialog__column">
+                <legend>{{ group }}</legend>
+                {% for choice in choices %}
+                <label class="comparison-dialog__option">
+                    <input type="checkbox" value="{{ choice.id }}" data-label="{{ choice.label }}"{% if choice.id in selected_comparisons %} checked{% endif %}>
+                    <span>{{ choice.label }}</span>
+                </label>
+                {% endfor %}
+            </fieldset>
+            {% endfor %}
+        </div>
+        <div class="btn-group comparison-dialog__actions">
+            <button type="button" class="btn btn-secondary comparison-dialog__clear">Clear all</button>
+            <button type="button" class="btn btn-primary comparison-dialog__done">Done</button>
+        </div>
+    </dialog>
+</div>

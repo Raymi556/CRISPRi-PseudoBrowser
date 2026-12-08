@@ -42,11 +42,8 @@
             </div>
 
             <div class="form-group">
-                <label for="gene-comparisons" class="form-label">Comparisons</label>
-                <select id="gene-comparisons" class="form-control" multiple size="21">
-                    {% include 'comparison_options.html' %}
-                </select>
-                <small class="form-hint">Hold Ctrl/Cmd to select multiple comparisons</small>
+                <span class="form-label">Comparisons</span>
+                {% include 'comparison_picker.html' with picker_id='gene-comparisons' empty_text='No comparisons selected. Please add comparisons by pressing Select comparisons.' %}
             </div>
 
             <button type="submit" class="btn btn-primary full-width">Generate Plots</button>

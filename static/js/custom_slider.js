@@ -1,4 +1,5 @@
-/* Range slider paired with a number input; the last value is remembered in localStorage. */
+/* Range slider paired with a number input; out-of-range input snaps to the limits when committed,
+   whole-number inputs refuse decimal and sign keys, and the last value is remembered in localStorage. */
 class CustomSlider {
     constructor(sliderElement, inputElement, options = {}) {
         this.slider = sliderElement;
@@ -29,6 +30,15 @@ class CustomSlider {
             const boundedValue = this.bound(value);
             this.slider.value = this.sliderValue(boundedValue);
             this.saveValue(boundedValue);
+        });
+        if (Number.isInteger(this.options.inputStep)) {
+            this.input.addEventListener('keydown', event => {
+                if (['.', ',', 'e', 'E', '+', '-'].includes(event.key)) event.preventDefault();
+            });
+        }
+        this.input.addEventListener('change', () => {
+            const value = parseFloat(this.input.value);
+            if (!isNaN(value)) this.setValue(value);
         });
         this.input.addEventListener('blur', () => {
             const value = parseFloat(this.input.value);

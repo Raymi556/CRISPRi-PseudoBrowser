@@ -1,12 +1,9 @@
 """KEGG, COG and GO memberships used to add genes to the Custom heatmap list."""
-from django.db.models import Q
-
 from downloads.models import Gene, PathwayRecord
 
 DATASETS = {'kegg': 'KEGG', 'cog': 'COG', 'go': 'Gene Ontology'}
-RECORD_COLUMNS = {'pao1_id': 'PAO1 ID', 'gene_name': 'Gene Name', 'product_name': 'Product Description',
-                  'accession': 'Accession', 'term_name': 'Name', 'category': 'Category'}
-MAX_TERMS = 100
+RECORD_COLUMNS = {'accession': 'Accession', 'term_name': 'Name', 'product_name': 'Product Description',
+                  'category': 'Category'}
 
 
 def records(dataset):
@@ -25,16 +22,8 @@ def term(payload):
 
 
 def dataset_records(dataset):
-    rows = records(dataset).values_list(*RECORD_COLUMNS).distinct().order_by('accession', 'term_name', 'pao1_id')
+    rows = records(dataset).values_list(*RECORD_COLUMNS).distinct().order_by(*RECORD_COLUMNS)
     return [dict(zip(RECORD_COLUMNS.values(), row)) for row in rows]
-
-
-def search_terms(dataset, query=''):
-    rows = records(dataset)
-    if query.strip():
-        rows = rows.filter(Q(accession__icontains=query.strip()) | Q(term_name__icontains=query.strip()))
-    terms = rows.values_list('accession', 'term_name').distinct().order_by('accession', 'term_name')[:MAX_TERMS]
-    return [{'accession': accession, 'name': name, 'display': f'{accession} - {name}'} for accession, name in terms]
 
 
 def term_genes(dataset, accession, name):

@@ -17,16 +17,13 @@
                 <input id="guides-gene" class="form-control" type="text" placeholder="e.g. mexX or PA2019" autocomplete="off">
             </div>
             <div class="form-group">
-                <label for="guides-comparison" class="form-label">Comparisons</label>
-                <select id="guides-comparison" class="form-control" multiple size="8">
-                    {% include 'comparison_options.html' %}
-                </select>
-                <small class="form-hint">Hold Ctrl/Cmd to select multiple comparisons; leave empty for all</small>
+                <span class="form-label">Comparisons</span>
+                {% include 'comparison_picker.html' with picker_id='guides-comparison' empty_text='No comparisons selected. Please add comparisons by pressing Select comparisons.' %}
             </div>
         </div>
         <div class="guides-form__side">
             <p class="form-hint">
-                Each row describes one guide in one comparison. Select comparisons to narrow the results.
+                Each row describes one guide in one comparison.
             </p>
             {% include 'guide_score_note.html' %}
             <button class="btn btn-primary guides-form__submit" type="submit">Find Guides</button>

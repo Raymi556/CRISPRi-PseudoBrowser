@@ -25,15 +25,11 @@ document.addEventListener('DOMContentLoaded', () => {
         storageKey: 'geneWindowSize',
         useSavedValue: !window.GENE_AUTO_SUBMIT
     });
-    document.getElementById('gene-download-plot').addEventListener('click', async event => {
-        const button = event.currentTarget;
-        button.disabled = true;
+    document.getElementById('gene-download-plot').addEventListener('click', () => {
         try {
-            await exportPlotImages([document.getElementById('gene-plot')], 'gene_plot', 'png', true);
+            showPlotExportMenu(document.getElementById('gene-plot'), 'gene_plot');
         } catch (error) {
             showMessage('gene-error', error);
-        } finally {
-            button.disabled = false;
         }
     });
     document.getElementById('gene-mismatch-link').addEventListener('click', () => {

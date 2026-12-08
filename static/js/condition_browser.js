@@ -3,20 +3,24 @@ let currentData = null;
 let volcanoRequest = 0;
 let selectedLocus = null;
 let volcanoSelection = null;
+let highlightAutocomplete = null;
 
 document.addEventListener('DOMContentLoaded', () => {
     const labelCount = document.getElementById('condition-label-count');
-    labelCount.value = new URLSearchParams(window.location.search).get('labels') ?? labelCount.value;
-    new GeneAutocomplete(document.getElementById('condition-highlight'), {multiple: true});
+    const labelSlider = document.getElementById('condition-label-slider');
+    highlightAutocomplete = new GeneAutocomplete(document.getElementById('condition-highlight'),
+        {multiple: true, showName: true});
+    new CustomSlider(labelSlider, labelCount, {
+        min: 1, max: 100, step: 1, defaultValue: 20, storageKey: 'conditionLabelCount'
+    });
     document.getElementById('condition-form').addEventListener('submit', event => {
         event.preventDefault();
         loadVolcanoData();
     });
-    labelCount.addEventListener('change', () => {
+    [labelCount, labelSlider].forEach(element => element.addEventListener('change', () => {
         if (!currentData) return;
-        updateConditionLink();
         updateVolcanoLabels().catch(error => showMessage('condition-error', error));
-    });
+    }));
     document.getElementById('condition-download-plot').addEventListener('click', () => {
         try {
             showPlotExportMenu(document.getElementById('condition-plot'), 'volcano_plot');
@@ -24,36 +28,12 @@ document.addEventListener('DOMContentLoaded', () => {
             showMessage('condition-error', error);
         }
     });
-    document.getElementById('condition-download-data').addEventListener('click', downloadConditionView);
     document.getElementById('condition-table-container').addEventListener('click', event => {
         const locus = event.target.closest('[data-add-locus]')?.dataset.addLocus;
         if (locus) addGenesToCompare([locus], 'condition-add-status');
     });
     if (!window.CONDITION_LINK_ERROR) loadVolcanoData();
 });
-
-function downloadConditionView() {
-    if (!currentData) return;
-    const rule = currentData.rule;
-    downloadViewCsv('condition_view.csv', currentData.records.map(record => ({
-        ...record,
-        recurrence: record.recurrence.join('; '),
-        comparison_id: currentData.comparison_id,
-        comparison: currentData.condition,
-        call_source: rule?.source,
-        p_cutoff: rule?.p_cutoff,
-        lower_lfc_cutoff: rule?.lower_lfc,
-        upper_lfc_cutoff: rule?.upper_lfc
-    })));
-}
-
-function updateConditionLink() {
-    setViewLink('condition-share', {
-        condition: currentData.comparison_id,
-        highlight: currentData.highlights.join(', '),
-        labels: document.getElementById('condition-label-count').value
-    });
-}
 
 function criteriaText(data) {
     const rule = data.rule;
@@ -66,10 +46,10 @@ function criteriaText(data) {
 async function loadVolcanoData() {
     const requestId = ++volcanoRequest;
     const condition = document.getElementById('condition-select').value;
-    const highlights = parseGeneList(document.getElementById('condition-highlight').value);
+    const highlights = parseGeneList(document.getElementById('condition-highlight').value)
+        .map(gene => highlightAutocomplete.resolve(gene));
     currentData = null;
-    hideMessage('condition-error', 'condition-plots', 'condition-table-wrapper', 'condition-criteria',
-        'condition-download-data', 'condition-share');
+    hideMessage('condition-error', 'condition-plots', 'condition-table-wrapper', 'condition-criteria');
     document.getElementById('condition-warning').textContent = '';
     if (!condition) return showMessage('condition-error', 'Choose a comparison.');
     document.getElementById('condition-loading').hidden = false;
@@ -81,9 +61,7 @@ async function loadVolcanoData() {
         volcanoSelection = null;
         showMessage('condition-criteria', criteriaText(data));
         document.getElementById('condition-warning').textContent = data.warnings.join(' ');
-        ['condition-plots', 'condition-table-wrapper', 'condition-download-data']
-            .forEach(id => { document.getElementById(id).hidden = false; });
-        updateConditionLink();
+        ['condition-plots', 'condition-table-wrapper'].forEach(id => { document.getElementById(id).hidden = false; });
         await createVolcanoPlot(currentData);
         if (requestId === volcanoRequest) createGenesTable(data.records);
     } catch (error) {
@@ -153,10 +131,16 @@ async function createVolcanoPlot(data) {
         xaxis: {title: 'Median adjusted log₂FC', gridcolor: cssVar('--border-color')},
         yaxis: {title: '−log₁₀(Stouffer p)', gridcolor: cssVar('--border-color')},
         shapes,
-        annotations: volcanoAnnotations(points),
         margin: {l: 70, r: 35, t: 60, b: 110},
         height: 620,
         legend: {orientation: 'h', y: -0.2}
+    });
+    // Labels are placed after the axes exist, and again after zooming, so they can avoid each other on screen.
+    await updateVolcanoLabels();
+    plot.on('plotly_relayout', event => {
+        if (Object.keys(event).some(key => /^[xy]axis\.(range|autorange)/.test(key))) {
+            updateVolcanoLabels().catch(error => showMessage('condition-error', error));
+        }
     });
     // Box or lasso selection limits labels to the selected points; clearing it restores the default labels.
     const relabel = selection => {
@@ -224,23 +208,60 @@ function createGenesTable(records) {
 }
 
 function volcanoAnnotations(points) {
-    const limit = Math.max(0, Math.floor(Number(document.getElementById('condition-label-count').value) || 0));
+    const limit = Number(document.getElementById('condition-label-count').value);
     const ranked = rows => rows.slice()
         .sort((a, b) => a.p_stouffer - b.p_stouffer || Math.abs(b.lfc) - Math.abs(a.lfc));
     const called = points.filter(row => row.is_significant && !row.highlighted);
     const selected = volcanoSelection === null
         ? [...points.filter(row => row.highlighted), ...ranked(called).slice(0, limit)]
         : ranked(points.filter(row => volcanoSelection.has(row.PAO1_ID))).slice(0, limit);
+    const offsets = placeVolcanoLabels(selected);
     return selected.map((row, index) => ({
         x: row.lfc,
         y: row.neg_log10_p,
         text: geneLabelHtml(row.gene_name, row.PAO1_ID),
         showarrow: true,
-        ax: (index % 2 ? -1 : 1) * (20 + (index % 3) * 9),
-        ay: -22 - (index % 4) * 13,
+        ax: offsets[index].ax,
+        ay: offsets[index].ay,
         arrowhead: 0,
+        arrowcolor: cssVar('--text-secondary'),
         font: {size: 11}
     }));
+}
+
+// Greedy placement in screen pixels: each label, in priority order, takes the nearest position around
+// its point that overlaps the fewest already placed labels and labelled points and stays inside the plot.
+function placeVolcanoLabels(rows) {
+    const layout = document.getElementById('condition-plot')._fullLayout;
+    const xa = layout?.xaxis;
+    const ya = layout?.yaxis;
+    if (!xa?._length || !ya?._length) return rows.map(() => ({ax: 20, ay: -25}));
+    const pixel = row => ({x: xa.l2p(row.lfc), y: ya.l2p(row.neg_log10_p)});
+    const points = rows.map(pixel);
+    const placed = points.map(point => ({x0: point.x - 4, x1: point.x + 4, y0: point.y - 4, y1: point.y + 4}));
+    const overlap = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
+        Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+    const candidates = [28, 42, 58, 76, 98].flatMap(radius => Array.from({length: 12}, (_, step) => {
+        const angle = Math.PI / 2 + step * Math.PI / 6;
+        return {ax: Math.round(radius * Math.cos(angle)), ay: Math.round(-radius * Math.sin(angle))};
+    }));
+    return rows.map((row, index) => {
+        const width = String(row.gene_name || row.PAO1_ID).length * 6.5 + 6;
+        const height = 15;
+        let best = null;
+        for (const offset of candidates) {
+            const x = points[index].x + offset.ax;
+            const y = points[index].y + offset.ay;
+            const box = {x0: x - width / 2, x1: x + width / 2, y0: y - height / 2, y1: y + height / 2};
+            const outside = (Math.max(0, -box.x0) + Math.max(0, box.x1 - xa._length)) * height +
+                (Math.max(0, -box.y0) + Math.max(0, box.y1 - ya._length)) * width;
+            const score = placed.reduce((sum, other) => sum + overlap(box, other), outside);
+            if (!best || score < best.score) best = {...offset, box, score};
+            if (score === 0) break;
+        }
+        placed.push(best.box);
+        return {ax: best.ax, ay: best.ay};
+    });
 }
 
 async function updateVolcanoLabels() {

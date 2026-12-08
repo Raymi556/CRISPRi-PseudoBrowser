@@ -17,10 +17,8 @@
             <small class="form-hint">Enter one or more comma-separated genes or PAO1 IDs.</small>
         </div>
         <div class="form-group">
-            <label for="mismatch-comparisons" class="form-label">Comparisons</label>
-            <select id="mismatch-comparisons" class="form-control" multiple size="8">
-                {% include 'comparison_options.html' %}
-            </select>
+            <span class="form-label">Comparisons</span>
+            {% include 'comparison_picker.html' with picker_id='mismatch-comparisons' empty_text='No comparisons selected. Please add comparisons by pressing Select comparisons.' %}
             <p id="mismatch-panel-count" class="form-hint" role="status"></p>
         </div>
         <button type="submit" class="btn btn-primary">Generate Plot</button>
@@ -35,8 +33,6 @@
             <div class="card-header card-header--flush">Repression–fitness profiles</div>
             <div class="btn-group">
                 <button id="mismatch-download-plot" type="button" class="btn btn-secondary">Download plot</button>
-                <button id="mismatch-download-data" type="button" class="btn btn-secondary">Download view CSV</button>
-                <a id="mismatch-share" class="btn btn-secondary" hidden>Link to this view</a>
             </div>
         </div>
         <div class="mismatch-columns-control">
@@ -44,7 +40,7 @@
             <select id="mismatch-columns" class="form-control">
                 <option value="auto">Auto</option>
                 {% for value in '1234' %}
-                <option value="{{ value }}"{% if value == default_columns %} selected{% endif %}>{{ value }}</option>
+                <option value="{{ value }}">{{ value }}</option>
                 {% endfor %}
             </select>
         </div>

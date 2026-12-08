@@ -1,8 +1,9 @@
 /* Guides Browser: one row per full-match guide and comparison. */
 let guidesRequest = 0;
+let guidesAutocomplete = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-    new GeneAutocomplete(document.getElementById('guides-gene'), {showName: true});
+    guidesAutocomplete = new GeneAutocomplete(document.getElementById('guides-gene'), {showName: true});
     document.getElementById('guides-form').addEventListener('submit', event => {
         event.preventDefault();
         loadGuideResults();
@@ -42,11 +43,12 @@ function renderGuideResults(data) {
 async function loadGuideResults() {
     const requestId = ++guidesRequest;
     hideMessage('guides-error', 'guides-results');
-    const input = document.getElementById('guides-gene');
-    const gene = input.dataset.locus || input.value.trim();
+    const gene = guidesAutocomplete.resolve(document.getElementById('guides-gene').value.trim());
+    const conditions = selectedComparisons('guides-comparison');
     if (!gene) return showMessage('guides-error', 'Enter a gene symbol or PAO1 locus ID.');
+    if (!conditions.length) return showMessage('guides-error', 'Choose at least one comparison.');
     const params = new URLSearchParams({gene});
-    selectedComparisons('guides-comparison').forEach(condition => params.append('condition', condition));
+    conditions.forEach(condition => params.append('condition', condition));
     try {
         const data = await browserJson(await fetch(`${window.GUIDES_DATA_URL}?${params}`));
         if (requestId !== guidesRequest) return;

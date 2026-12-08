@@ -16,7 +16,6 @@ def index(request):
     return render(request, 'condition/index.html', {
         'comparison_groups': comparison_groups(),
         'selected_comparisons': [condition],
-        'default_highlight': request.GET.get('highlight', ''),
         'link_error': warning,
     })
 

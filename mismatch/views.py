@@ -2,25 +2,20 @@ from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from crispriseq_browser.api import json_api, read_json, string_list
-from gene.data_loader import comparison_groups, default_comparison, resolve_comparisons, resolve_gene
+from gene.data_loader import comparison_groups, resolve_comparisons, resolve_gene
 from .analysis import prepare_mismatch_panels
 
-COLUMN_CHOICES = ('auto', '1', '2', '3', '4')
-
-
 def index(request):
-    requested = request.GET.getlist('condition') or [default_comparison()]
-    columns = request.GET.get('columns', 'auto')
+    requested = request.GET.getlist('condition')
     try:
-        selected = [row.comparison_id for row in resolve_comparisons(requested)]
-        warning = '' if columns in COLUMN_CHOICES else 'Plots per row must be Auto or 1–4.'
+        selected = [row.comparison_id for row in resolve_comparisons(requested)] if requested else []
+        warning = ''
     except ValueError as exc:
         selected, warning = [], str(exc)
     return render(request, 'mismatch/index.html', {
         'comparison_groups': comparison_groups(),
         'selected_comparisons': selected,
         'default_gene': request.GET.get('gene', 'dnaN'),
-        'default_columns': columns if columns in COLUMN_CHOICES else 'auto',
         'auto_submit': 'gene' in request.GET and not warning,
         'link_error': warning,
     })

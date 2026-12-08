@@ -60,8 +60,7 @@ body {
 }
 
 /* Links and keyboard focus: readable on the dark background. */
-a,
-a:visited {
+a {
     color: var(--link);
 }
 
@@ -70,7 +69,6 @@ a:hover {
 }
 
 a.btn,
-a.btn:visited,
 .nav-link,
 .navbar-brand {
     text-decoration: none;
@@ -127,8 +125,7 @@ h3 {
     padding: 0 2rem;
 }
 
-.navbar-brand,
-.navbar-brand:visited {
+.navbar-brand {
     font-size: var(--font-size-2xl);
     font-weight: var(--font-weight-semibold);
     color: var(--accent-red);
@@ -145,13 +142,13 @@ h3 {
     list-style: none;
 }
 
-.nav-link,
-.nav-link:visited {
+.nav-link {
     position: relative;
     display: block;
-    padding: 1.25rem 1.5rem;
+    padding: 1rem 1.25rem;
     color: var(--text-secondary);
-    font-size: 0.95rem;
+    font-size: 1.1rem;
+    letter-spacing: 0.5px;
     font-weight: var(--font-weight-medium);
     transition: all 0.3s ease;
 }
@@ -232,6 +229,11 @@ h3 {
     align-items: start;
 }
 
+.content-grid--halves {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+}
+
 .section-title {
     margin-bottom: var(--space-md);
     padding-bottom: var(--space-sm);
@@ -261,7 +263,7 @@ h3 {
 }
 
 .card-header {
-    font-size: 1.3rem;
+    font-size: var(--font-size-2xl);
     font-weight: var(--font-weight-semibold);
     margin-bottom: var(--space-md);
     color: var(--text-primary);
@@ -372,8 +374,7 @@ input[type="checkbox"] {
     cursor: not-allowed;
 }
 
-.btn-primary,
-a.btn-primary:visited {
+.btn-primary {
     background: linear-gradient(135deg, var(--accent-red), var(--accent-red-deep));
     border-color: var(--accent-red);
     color: var(--text-primary);
@@ -388,8 +389,7 @@ a.btn-primary:visited {
     box-shadow: 0 0 30px var(--accent-red-glow-strong);
 }
 
-.btn-secondary,
-a.btn-secondary:visited {
+.btn-secondary {
     background-color: transparent;
     border-color: var(--accent-red);
     color: var(--accent-red);
@@ -516,7 +516,7 @@ a.btn-secondary:visited {
     background: var(--input-bg);
     border: 1px solid var(--border-color);
     color: var(--text-primary);
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-base);
 }
 
 .table thead th {
@@ -701,6 +701,23 @@ input[type="range"]::-moz-range-thumb {
     cursor: pointer;
 }
 
+/* A slider with its number box beside it */
+.slider-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
+.slider-row input[type="range"] {
+    flex: 1;
+    margin: 0;
+}
+
+.slider-row .form-control {
+    flex: none;
+    width: 5rem;
+}
+
 /* Help tooltip */
 .help-tooltip {
     position: relative;
@@ -746,6 +763,109 @@ input[type="range"]::-moz-range-thumb {
     opacity: 1;
 }
 
+/* Removable chips: selected comparisons and Custom heatmap genes */
+.chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    max-height: 12rem;
+    overflow-y: auto;
+}
+
+.chip-list .form-hint {
+    margin: 0;
+    font-style: italic;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.5rem;
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-size: var(--font-size-xs);
+}
+
+.chip button {
+    padding: 0;
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.chip button:hover {
+    color: var(--accent-red);
+}
+
+/* Comparison picker */
+.comparison-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-sm);
+}
+
+.comparison-picker__chips {
+    flex: 1 1 100%;
+}
+
+.comparison-dialog {
+    width: min(1100px, 95vw);
+    max-height: 85vh;
+    margin: auto;
+    color: var(--text-primary);
+}
+
+.comparison-dialog__columns {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-md);
+}
+
+.comparison-dialog__column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-sm);
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: var(--space-sm) var(--space-md) var(--space-md);
+    background: var(--input-bg);
+    border: 1px solid var(--border-color);
+}
+
+.comparison-dialog__column legend {
+    padding: 0 0.35rem;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+}
+
+.comparison-dialog__option {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-sm);
+    font-size: var(--font-size-sm);
+    cursor: pointer;
+}
+
+.comparison-dialog__option input {
+    flex-shrink: 0;
+    margin-top: 0.2rem;
+}
+
+.comparison-dialog__option:hover {
+    color: var(--accent-red-hover);
+}
+
+.comparison-dialog__actions {
+    justify-content: flex-end;
+    margin-top: var(--space-md);
+}
+
 /* Plots and image export */
 .plot-container,
 #gene-plot,
@@ -755,19 +875,70 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .plot-export-dialog {
-    width: min(420px, 90vw);
+    width: min(440px, 92vw);
     margin: auto;
     color: var(--text-primary);
 }
 
-.plot-export-dialog::backdrop {
+.plot-export-dialog::backdrop,
+.comparison-dialog::backdrop {
     background: rgba(0, 0, 0, 0.65);
 }
 
-.export-background {
-    display: block;
-    margin-top: 1rem;
+.export-field {
+    border: none;
 }
+
+.export-choices {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border: 1px solid var(--border-color);
+}
+
+.export-choice {
+    position: relative;
+    cursor: pointer;
+}
+
+.export-choice + .export-choice {
+    border-left: 1px solid var(--border-color);
+}
+
+.export-choice input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.export-choice span {
+    display: block;
+    padding: var(--space-sm) var(--space-md);
+    background: var(--input-bg);
+    color: var(--text-secondary);
+    font-weight: var(--font-weight-semibold);
+    text-align: center;
+    transition: var(--transition-base);
+}
+
+.export-choice:hover span {
+    color: var(--text-primary);
+}
+
+.export-choice input:checked + span {
+    background: var(--accent-red);
+    color: var(--text-primary);
+}
+
+.export-choice input:focus-visible + span {
+    outline: 2px solid var(--accent-red);
+    outline-offset: 2px;
+}
+
+.plot-export-actions {
+    justify-content: space-between;
+    margin-top: var(--space-md);
+}
+
 
 /* Gene */
 .gene-layout {
@@ -804,12 +975,12 @@ input[type="range"]::-moz-range-thumb {
 .guides-form__side {
     display: flex;
     flex-direction: column;
+    justify-content: flex-end;
     gap: var(--space-sm);
     margin-bottom: var(--space-lg);
 }
 
 .guides-form__submit {
-    margin-top: auto;
     align-self: flex-end;
 }
 
@@ -876,12 +1047,24 @@ input[type="range"]::-moz-range-thumb {
     gap: 0.5rem;
 }
 
-.mismatch-shared-legend svg {
+.mismatch-shared-legend canvas {
     flex: 0 0 30px;
+    width: 30px;
+    height: 16px;
     margin-top: 2px;
 }
 
 /* Custom heatmap */
+.input-row {
+    display: flex;
+    gap: var(--space-sm);
+}
+
+.input-row__field {
+    position: relative;
+    flex: 1;
+}
+
 .list-box {
     max-height: 280px;
     overflow-y: auto;
@@ -912,6 +1095,22 @@ input[type="range"]::-moz-range-thumb {
     margin-left: 1.65rem;
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
+}
+
+/* The linked-gene list grows to the height of the annotation table before it scrolls. */
+.compare-terms {
+    align-items: stretch;
+}
+
+.compare-terms__form {
+    display: flex;
+    flex-direction: column;
+}
+
+.compare-terms__genes {
+    flex: 1 1 0;
+    min-height: 280px;
+    max-height: none;
 }
 
 details > summary {
@@ -1119,7 +1318,7 @@ details > summary {
 
     .nav-link {
         padding: 1rem;
-        font-size: 0.9rem;
+        font-size: 1rem;
     }
 
     .container {
@@ -1127,8 +1326,10 @@ details > summary {
     }
 
     .content-grid--two,
+    .content-grid--halves,
     .gene-layout,
     .guides-form,
+    .comparison-dialog__columns,
     .condition-form,
     .mismatch-form,
     .site-footer__grid {

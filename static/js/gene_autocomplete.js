@@ -1,10 +1,11 @@
 /* Search symbols and locus tags; selecting a result inserts its unique locus tag,
-   or with showName its gene name while the locus tag is kept in data-locus. */
+   or with showName its gene name, which resolve() maps back to the selected locus tag. */
 class GeneAutocomplete {
     constructor(inputElement, {multiple = false, showName = false} = {}) {
         this.input = inputElement;
         this.multiple = multiple;
         this.showName = showName;
+        this.loci = new Map();
         this.geneList = [];
         this.selectedIndex = -1;
         this.suggestions = [];
@@ -12,10 +13,7 @@ class GeneAutocomplete {
         this.dropdown.className = 'autocomplete-dropdown';
         this.dropdown.hidden = true;
         inputElement.parentNode.appendChild(this.dropdown);
-        inputElement.addEventListener('input', () => {
-            delete this.input.dataset.locus;
-            this.handleInput();
-        });
+        inputElement.addEventListener('input', () => this.handleInput());
         inputElement.addEventListener('keydown', event => this.handleKeydown(event));
         document.addEventListener('click', event => {
             if (!this.input.contains(event.target) && !this.dropdown.contains(event.target)) this.hideDropdown();
@@ -97,11 +95,15 @@ class GeneAutocomplete {
         }
     }
 
+    resolve(value) {
+        return this.loci.get(value) ?? value;
+    }
+
     select(index) {
         const item = this.suggestions[index];
         const value = this.showName ? item.gene_name || item.value : item.value;
         this.input.value = this.multiple ? this.tokens().slice(0, -1).concat(value, '').join(', ') : value;
-        if (this.showName) this.input.dataset.locus = item.value;
+        if (this.showName) this.loci.set(value, item.value);
         this.hideDropdown();
         this.input.dispatchEvent(new Event('change', {bubbles: true}));
     }

@@ -3,7 +3,7 @@ from django.views.decorators.http import require_http_methods
 
 from crispriseq_browser.api import json_api, read_json
 from .data_loader import (
-    DEFAULT_WINDOW, MIN_WINDOW, comparison_groups, default_comparison, get_gene_list, get_max_window,
+    DEFAULT_WINDOW, MIN_WINDOW, comparison_groups, get_gene_list, get_max_window,
     resolve_comparisons,
 )
 from .gene_analysis import prepare_gene_plot_data
@@ -33,7 +33,7 @@ def index(request):
     requested = request.GET.getlist('condition')
     try:
         comparisons = resolve_comparisons(requested) if requested else []
-        selected = [row.comparison_id for row in comparisons] or [default_comparison()]
+        selected = [row.comparison_id for row in comparisons]
     except ValueError as exc:
         selected = []
         warnings.append(str(exc))

@@ -1,7 +1,6 @@
 /* Mismatch Data: saved R repression–fitness profiles, one panel per gene × comparison. */
 let mismatchData = [];
 let mismatchRequest = 0;
-let mismatchSelection = null;
 
 // One legend serves the full grid and is included once in image exports.
 const MISMATCH_LEGEND = [
@@ -24,16 +23,12 @@ document.addEventListener('DOMContentLoaded', () => {
     new GeneAutocomplete(input, {multiple: true});
     input.addEventListener('input', updateMismatchCount);
     document.getElementById('mismatch-comparisons').addEventListener('change', updateMismatchCount);
-    document.getElementById('mismatch-columns').addEventListener('change', () => {
-        applyMismatchColumns();
-        updateMismatchLink();
-    });
+    document.getElementById('mismatch-columns').addEventListener('change', applyMismatchColumns);
     document.getElementById('mismatch-form').addEventListener('submit', event => {
         event.preventDefault();
         loadMismatchData();
     });
     document.getElementById('mismatch-download-plot').addEventListener('click', downloadMismatchPlot);
-    document.getElementById('mismatch-download-data').addEventListener('click', downloadMismatchView);
     document.getElementById('mismatch-table-select').addEventListener('change', event => {
         selectMismatchTable(Number(event.target.value));
     });
@@ -59,18 +54,6 @@ function downloadMismatchPlot() {
     }
 }
 
-function downloadMismatchView() {
-    downloadViewCsv('mismatch_view.csv', mismatchData.flatMap(({data}) => data.records.map(record => ({
-        ...record,
-        comparison_id: data.comparison_id,
-        severity: data.summary.severity,
-        sensitivity: data.summary.sensitivity,
-        protection: data.summary.protection,
-        EK50: data.summary.ek50,
-        Emax: data.summary.emax
-    }))));
-}
-
 function applyMismatchColumns() {
     const container = document.getElementById('mismatch-plot');
     const selected = document.getElementById('mismatch-columns').value;
@@ -81,21 +64,17 @@ function applyMismatchColumns() {
     });
 }
 
-function updateMismatchLink() {
-    if (!mismatchSelection) return;
-    setViewLink('mismatch-share', {
-        gene: mismatchSelection.genes.join(', '),
-        condition: mismatchSelection.conditions,
-        columns: document.getElementById('mismatch-columns').value
-    });
-}
-
 function renderMismatchLegend() {
     const container = document.getElementById('mismatch-legend');
     container.replaceChildren(...MISMATCH_LEGEND.map(item => {
         const entry = document.createElement('div');
-        const swatch = svgElement('svg', {width: 30, height: 16, viewBox: '0 0 30 16'});
-        appendLegendSwatch(swatch, item, 0, 8, false);
+        const swatch = document.createElement('canvas');
+        const ratio = window.devicePixelRatio || 1;
+        swatch.width = 30 * ratio;
+        swatch.height = 16 * ratio;
+        const context = swatch.getContext('2d');
+        context.scale(ratio, ratio);
+        drawLegendSwatch(context, item, 0, 8, false);
         const label = document.createElement('span');
         label.textContent = `${item.name}: ${item.description}.`;
         entry.append(swatch, label);
@@ -132,8 +111,6 @@ async function loadMismatchData() {
         const response = await postBrowserJson(window.MISMATCH_DATA_URL, {genes, conditions});
         if (requestId !== mismatchRequest) return;
         document.getElementById('mismatch-results').hidden = false;
-        mismatchSelection = {genes, conditions};
-        updateMismatchLink();
         await renderMismatchPanels(response.panels, requestId);
     } catch (error) {
         if (requestId === mismatchRequest) showMessage('mismatch-error', error);
